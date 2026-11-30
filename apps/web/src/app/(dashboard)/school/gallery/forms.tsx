@@ -25,14 +25,16 @@ import {
   refreshEventAction,
   removePhotoAction,
   removeVideoAction,
+  setCoverAction,
   updateEventAction,
+  uploadCoverAction,
   uploadPhotoAction,
   type GalleryState,
 } from './actions';
 import { shrinkForGallery, thumbnailForGallery } from './shrink';
 
 const classLabel = (classroom: ClassroomSummary) =>
-  `${classroom.classLevel.name} — ${classroom.section}`;
+  `${classroom.classLevel.name} ${classroom.section}`;
 
 /**
  * Who may see an event: the whole school, or the classes ticked.
@@ -53,9 +55,7 @@ function AudienceFields({
 
   return (
     <fieldset className="space-y-2">
-      <legend className="mb-1 text-xs font-semibold uppercase tracking-wider text-slate-400">
-        Who can see it
-      </legend>
+      <legend className="mb-1 text-sm font-semibold text-navy-950">Classes — who can see it</legend>
 
       <label className="flex items-start gap-2.5 text-sm text-navy-950">
         <input
@@ -74,20 +74,23 @@ function AudienceFields({
       </label>
 
       {!visibleToAll && (
-        <div className="grid gap-1.5 pl-1 sm:grid-cols-2">
+        <div className="grid gap-2 sm:grid-cols-2">
           {classrooms.length === 0 && (
             <p className="text-xs text-slate-500">
               No classes this year yet — add one under Classrooms first.
             </p>
           )}
           {classrooms.map((classroom) => (
-            <label key={classroom.id} className="flex items-center gap-2 text-sm text-navy-950">
+            <label
+              key={classroom.id}
+              className="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-semibold text-navy-950 ring-1 ring-navy-950/10 has-[:checked]:bg-amber-50 has-[:checked]:ring-2 has-[:checked]:ring-amber-400"
+            >
               <input
                 type="checkbox"
                 name="classroomIds"
                 value={classroom.id}
                 defaultChecked={selected.includes(classroom.id)}
-                className="h-4 w-4 rounded border-navy-300"
+                className="h-4 w-4 rounded border-navy-300 text-amber-500"
               />
               {classLabel(classroom)}
             </label>
@@ -120,7 +123,7 @@ export function NewEventForm({ classrooms }: { classrooms: ClassroomSummary[] })
 
       <AudienceFields classrooms={classrooms} />
 
-      <SubmitButton pendingLabel="Creating…">Create and add photos</SubmitButton>
+      <SubmitButton pendingLabel="Saving…">Save and continue →</SubmitButton>
     </form>
   );
 }
@@ -182,11 +185,15 @@ export function EditEventForm({
 export function PhotoUploader({
   eventId,
   blocked,
+  target = 'photos',
 }: {
   eventId: string;
   /** Why photos cannot be added yet — the school's Drive is not connected. */
   blocked?: string | null;
+  /** Many photos into the event, or one picture as its cover. */
+  target?: 'photos' | 'cover';
 }) {
+  const cover = target === 'cover';
   const input = useRef<HTMLInputElement>(null);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [problems, setProblems] = useState<string[]>([]);
@@ -208,7 +215,7 @@ export function PhotoUploader({
         body.append('photo', new File([small], toJpegName(file.name), { type: small.type }));
         body.append('thumb', new File([thumb], 'small.jpg', { type: 'image/jpeg' }));
 
-        const result = await uploadPhotoAction(eventId, body);
+        const result = await (cover ? uploadCoverAction : uploadPhotoAction)(eventId, body);
         if (result.error) failed.push(`${file.name}: ${result.error}`);
       } catch (error) {
         failed.push(error instanceof Error ? error.message : `${file.name}: could not be read`);
@@ -247,7 +254,7 @@ export function PhotoUploader({
           ref={input}
           type="file"
           accept="image/*"
-          multiple
+          multiple={!cover}
           disabled={progress !== null}
           className="sr-only"
           onChange={(event) => event.target.files && send(event.target.files)}
@@ -266,7 +273,9 @@ export function PhotoUploader({
           </>
         ) : (
           <>
-            <span className="text-sm font-semibold text-navy-950">Choose photos</span>
+            <span className="text-sm font-semibold text-navy-950">
+              {cover ? 'Upload a cover picture' : 'Choose photos — as many as you like'}
+            </span>
             <span className="text-xs text-slate-500">
               Any size — each is shrunk to under 1 MB before it is sent.
             </span>
@@ -295,44 +304,157 @@ function toJpegName(name: string): string {
   return `${stem}.jpg`;
 }
 
-/** The photos already in the event, each removable. */
+/**
+ * The photos already in the event: each can be made the cover, or removed.
+ * The buttons are always shown — a touchscreen has no hover.
+ */
 export function PhotoGrid({ event }: { event: GalleryEventDetail }) {
   if (event.photos.length === 0) {
     return (
-      <p className="text-sm text-slate-500">
-        No photos yet. Families will not see this event until it has at least one.
+      <p className="rounded-2xl bg-slate-50 px-4 py-6 text-center text-sm text-slate-600">
+        No photos yet. Families will not see this event until it has at least one photo or video.
       </p>
     );
   }
 
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+    <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
       {event.photos.map((photo) => {
         const fileId = photo.url.split('/').pop();
+        const isCover = event.coverChosen && event.cover?.id === photo.id;
         return (
-          <div key={photo.id} className="group relative overflow-hidden rounded-xl bg-slate-100">
-            {/* A plain img: a picture from our own API through the portal's
-                authenticated attachment route. */}
-            <img
-              src={`/attachments?id=${fileId}&variant=thumb`}
-              alt={photo.caption ?? ''}
-              className="aspect-square w-full object-cover"
-              loading="lazy"
-            />
-            <form
-              action={removePhotoAction.bind(null, event.id, photo.id)}
-              className="absolute right-1.5 top-1.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100"
-            >
-              <button
-                type="submit"
-                className="rounded-lg bg-white/90 px-2 py-1 text-xs font-medium text-rose-700 shadow"
-              >
-                Remove
-              </button>
-            </form>
-          </div>
+          <li
+            key={photo.id}
+            className={`overflow-hidden rounded-2xl bg-white ring-1 ${
+              isCover ? 'ring-2 ring-amber-400' : 'ring-navy-950/10'
+            }`}
+          >
+            <div className="relative">
+              {/* A plain img: a picture from our own API through the portal's
+                  authenticated attachment route. */}
+              <img
+                src={`/attachments?id=${fileId}&variant=thumb`}
+                alt={photo.caption ?? ''}
+                className="aspect-square w-full object-cover"
+                loading="lazy"
+              />
+              {isCover && (
+                <span className="absolute left-2 top-2 rounded-full bg-amber-400 px-2.5 py-0.5 text-xs font-bold text-amber-950">
+                  Cover
+                </span>
+              )}
+            </div>
+            <div className="flex gap-1 p-1.5">
+              {!isCover && (
+                <form action={setCoverAction.bind(null, event.id, photo.id)} className="flex-1">
+                  <button
+                    type="submit"
+                    className="min-h-[36px] w-full rounded-lg px-2 text-xs font-semibold text-amber-800 hover:bg-amber-50"
+                  >
+                    Make cover
+                  </button>
+                </form>
+              )}
+              <form action={removePhotoAction.bind(null, event.id, photo.id)} className="flex-1">
+                <button
+                  type="submit"
+                  className="min-h-[36px] w-full rounded-lg px-2 text-xs font-semibold text-rose-700 hover:bg-rose-50"
+                >
+                  Remove
+                </button>
+              </form>
+            </div>
+          </li>
         );
       })}
+    </ul>
+  );
+}
+
+/**
+ * The cover families see first: upload a picture just for it, or pick one of
+ * the event's photos. With neither, the first photo stands in.
+ */
+export function CoverPicker({
+  event,
+  blocked,
+}: {
+  event: GalleryEventDetail;
+  blocked?: string | null;
+}) {
+  const fileId = event.cover?.url.split('/').pop();
+  return (
+    <div className="grid gap-6 lg:grid-cols-[1fr_1.3fr]">
+      <div>
+        <p className="mb-2 text-sm font-semibold text-navy-950">Families see this first</p>
+        <div className="aspect-[4/3] overflow-hidden rounded-2xl bg-slate-100 ring-1 ring-navy-950/10">
+          {fileId ? (
+            <img src={`/attachments?id=${fileId}`} alt="" className="h-full w-full object-cover" />
+          ) : (
+            <span className="grid h-full place-items-center px-6 text-center text-sm text-slate-500">
+              No cover yet. Upload one, or add photos and pick one.
+            </span>
+          )}
+        </div>
+        <p className="mt-2 text-xs text-slate-500">
+          {event.coverChosen
+            ? 'Chosen by you.'
+            : fileId
+              ? 'The first photo, until you choose one.'
+              : ''}
+        </p>
+        {event.coverChosen && (
+          <form action={setCoverAction.bind(null, event.id, null)} className="mt-2">
+            <button
+              type="submit"
+              className="min-h-[44px] rounded-xl px-3 text-sm font-semibold text-slate-600 ring-1 ring-navy-950/10 hover:bg-slate-50"
+            >
+              Use the first photo instead
+            </button>
+          </form>
+        )}
+      </div>
+
+      <div className="space-y-5">
+        <div>
+          <p className="mb-2 text-sm font-semibold text-navy-950">1 · Upload a cover</p>
+          <PhotoUploader eventId={event.id} blocked={blocked} target="cover" />
+        </div>
+        <div>
+          <p className="mb-2 text-sm font-semibold text-navy-950">2 · Or use one of the photos</p>
+          {event.photos.length === 0 ? (
+            <p className="text-sm text-slate-500">Add photos first, then pick one here.</p>
+          ) : (
+            <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+              {event.photos.map((photo) => {
+                const id = photo.url.split('/').pop();
+                const chosen = event.coverChosen && event.cover?.id === photo.id;
+                return (
+                  <li key={photo.id}>
+                    <form action={setCoverAction.bind(null, event.id, photo.id)}>
+                      <button
+                        type="submit"
+                        aria-label={chosen ? 'The cover' : 'Use this photo as the cover'}
+                        aria-pressed={chosen}
+                        className={`block w-full overflow-hidden rounded-xl ring-2 transition ${
+                          chosen ? 'ring-amber-400' : 'ring-transparent hover:ring-amber-200'
+                        }`}
+                      >
+                        <img
+                          src={`/attachments?id=${id}&variant=thumb`}
+                          alt=""
+                          className="aspect-square w-full object-cover"
+                          loading="lazy"
+                        />
+                      </button>
+                    </form>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      </div>
     </div>
   );
 }
@@ -370,13 +492,17 @@ export function VideoForm({ eventId }: { eventId: string }) {
 /** The videos already in the event, each removable. */
 export function VideoGrid({ event }: { event: GalleryEventDetail }) {
   if (event.videos.length === 0) {
-    return <p className="text-sm text-slate-500">No videos yet.</p>;
+    return (
+      <p className="rounded-2xl bg-slate-50 px-4 py-6 text-center text-sm text-slate-600">
+        No videos yet. Paste a YouTube link above.
+      </p>
+    );
   }
 
   return (
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
       {event.videos.map((video) => (
-        <div key={video.id} className="group relative overflow-hidden rounded-xl bg-slate-100">
+        <div key={video.id} className="relative overflow-hidden rounded-2xl bg-white ring-1 ring-navy-950/10">
           <a href={video.url} target="_blank" rel="noreferrer" className="block">
             {/* YouTube's own still for the video. */}
             <img
@@ -391,20 +517,19 @@ export function VideoGrid({ event }: { event: GalleryEventDetail }) {
               </span>
             </span>
           </a>
-          {video.caption && (
-            <p className="truncate px-2 py-1.5 text-xs text-slate-600">{video.caption}</p>
-          )}
-          <form
-            action={removeVideoAction.bind(null, event.id, video.id)}
-            className="absolute right-1.5 top-1.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100"
-          >
-            <button
-              type="submit"
-              className="rounded-lg bg-white/90 px-2 py-1 text-xs font-medium text-rose-700 shadow"
-            >
-              Remove
-            </button>
-          </form>
+          <div className="flex items-center gap-2 px-2 py-1.5">
+            <p className="min-w-0 flex-1 truncate text-xs text-slate-600">
+              {video.caption ?? 'Video'}
+            </p>
+            <form action={removeVideoAction.bind(null, event.id, video.id)}>
+              <button
+                type="submit"
+                className="min-h-[36px] rounded-lg px-2 text-xs font-semibold text-rose-700 hover:bg-rose-50"
+              >
+                Remove
+              </button>
+            </form>
+          </div>
         </div>
       ))}
     </div>

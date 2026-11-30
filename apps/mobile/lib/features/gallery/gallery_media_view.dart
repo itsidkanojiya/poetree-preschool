@@ -238,9 +238,28 @@ class _MediaGrid extends StatelessWidget {
     final date = event.eventDate;
     final description = event.description;
 
+    final cover = event.cover;
     return CustomScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
       slivers: [
+        // The cover the school picked opens the album, under All only.
+        if (showVideos && event.coverChosen && cover != null)
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
+            sliver: SliverToBoxAdapter(
+              child: Semantics(
+                image: true,
+                label: '${event.name} cover',
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(20),
+                  child: AspectRatio(
+                    aspectRatio: 16 / 9,
+                    child: AuthedImage(path: cover.path),
+                  ),
+                ),
+              ),
+            ),
+          ),
         if (date != null || (description != null && description.isNotEmpty))
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),

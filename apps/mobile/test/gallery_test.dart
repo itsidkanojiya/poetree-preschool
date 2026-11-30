@@ -212,6 +212,38 @@ void main() {
     expect(api.asked, isNot(contains('/files/f1')));
   });
 
+  testWidgets('a cover the school chose opens the album, and only in All', (
+    tester,
+  ) async {
+    _install((path) {
+      if (path == '/me/children/s1/gallery/e1') {
+        return {
+          ..._event,
+          'coverChosen': true,
+          'cover': {'id': 'pc', 'url': '/api/v1/files/fc', 'caption': null},
+        };
+      }
+      return null;
+    });
+    Get.put(GalleryEventController(studentId: 's1', eventId: 'e1'));
+    await tester.pumpWidget(
+      const GetMaterialApp(home: GalleryEventView(title: 'Annual Day')),
+    );
+    await settle(tester);
+    expect(find.bySemanticsLabel('Annual Day cover'), findsOneWidget);
+
+    await tester.tap(find.text('Videos (1)'));
+    await settle(tester);
+    expect(find.bySemanticsLabel('Annual Day cover'), findsNothing);
+  });
+
+  testWidgets('no banner when the cover is only the first photo', (
+    tester,
+  ) async {
+    await openEvent(tester);
+    expect(find.bySemanticsLabel('Annual Day cover'), findsNothing);
+  });
+
   testWidgets('Videos is the video list; Photos with none is the empty state', (
     tester,
   ) async {

@@ -1,9 +1,10 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import type { ClassroomSummary, GalleryDriveStatus, GalleryEventSummary } from '@poetree/shared';
+import type { GalleryDriveStatus, GalleryEventSummary } from '@poetree/shared';
 import { apiFetch } from '@/lib/api';
 import { Card, EmptyState, PageHeader, Pill } from '@/components/ui/layout';
-import { DriveCard, NewEventForm } from './forms';
+import { IconImage, IconPlus } from '@/components/icons';
+import { DriveCard } from './forms';
 
 export const metadata: Metadata = { title: 'Gallery · Poetree' };
 
@@ -38,20 +39,17 @@ function driveFlash(params: {
 }
 
 /**
- * The school's photographs, by the occasion they were taken at.
- *
- * Families see them in the app as Gallery → event → photos, and only the
- * events open to their child's class. That is the one decision the office
- * makes here that matters: the photos are of other people's children.
+ * The school's photographs, one event at a time — Annual Function, Sports
+ * Day — each an album of photos and videos with a cover, shown only to the
+ * classes the office chose.
  */
 export default async function GalleryPage({
   searchParams,
 }: {
   searchParams: Promise<{ drive?: string; message?: string }>;
 }) {
-  const [events, classrooms, drive, params] = await Promise.all([
+  const [events, drive, params] = await Promise.all([
     apiFetch<GalleryEventSummary[]>('/gallery/events'),
-    apiFetch<ClassroomSummary[]>('/classrooms'),
     apiFetch<GalleryDriveStatus>('/gallery/drive'),
     searchParams,
   ]);
@@ -60,33 +58,52 @@ export default async function GalleryPage({
     <>
       <PageHeader
         title="Gallery"
-        description="Photos and videos from school events. Each event is shown only to the classes you choose."
+        icon={<IconImage size={22} />}
+        area="office"
+        description="One event for each occasion, with its cover, photos and videos. Families see an event only if it is for their child's class."
+        action={
+          <Link
+            href="/school/gallery/new"
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-amber-500 px-5 py-2.5 text-sm font-semibold text-white shadow-raised transition-colors hover:bg-amber-600"
+          >
+            <IconPlus size={17} />
+            New event
+          </Link>
+        }
       />
 
-      <div className="grid items-start gap-5 xl:grid-cols-[1.4fr_1fr]">
-        <Card
-          title="Events"
-          description="Newest first. Families only see an event once it has photos or videos."
-        >
-          {events.length === 0 ? (
+      <div className="space-y-6">
+        {events.length === 0 ? (
+          <Card>
             <EmptyState
               title="No events yet"
-              description="Create one for your next occasion — a trip, a festival, sports day — and add its photos."
+              description="Create one for your next occasion — Annual Function, a trip, Sports Day — and add its photos and videos."
             />
-          ) : (
-            <div className="grid gap-3 sm:grid-cols-2">
-              {events.map((event) => {
-                const fileId = event.cover?.url.split('/').pop();
-                const cover = fileId
-                  ? `/attachments?id=${fileId}&variant=thumb`
-                  : event.coverVideo?.thumbnailUrl;
-                return (
+            <div className="mt-4 text-center">
+              <Link
+                href="/school/gallery/new"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-amber-500 px-5 text-sm font-semibold text-white hover:bg-amber-600"
+              >
+                <IconPlus size={17} />
+                Create the first event
+              </Link>
+            </div>
+          </Card>
+        ) : (
+          <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {events.map((event) => {
+              const fileId = event.cover?.url.split('/').pop();
+              const cover = fileId
+                ? `/attachments?id=${fileId}&variant=thumb`
+                : event.coverVideo?.thumbnailUrl;
+              const empty = event.photoCount === 0 && event.videoCount === 0;
+              return (
+                <li key={event.id}>
                   <Link
-                    key={event.id}
                     href={`/school/gallery/${event.id}`}
-                    className="group overflow-hidden rounded-2xl ring-1 ring-navy-950/10 transition-shadow hover:shadow-md"
+                    className="group block overflow-hidden rounded-3xl bg-white shadow-card ring-1 ring-navy-950/[0.07] transition hover:-translate-y-0.5 hover:shadow-raised"
                   >
-                    <div className="aspect-[4/3] bg-slate-100">
+                    <div className="relative aspect-[4/3] bg-amber-50">
                       {cover ? (
                         <img
                           src={cover}
@@ -95,51 +112,53 @@ export default async function GalleryPage({
                           loading="lazy"
                         />
                       ) : (
-                        <span className="grid h-full place-items-center text-xs text-slate-400">
-                          Nothing added yet
+                        <span className="grid h-full place-items-center text-amber-400">
+                          <IconImage size={40} />
+                        </span>
+                      )}
+                      {empty && (
+                        <span className="absolute left-3 top-3 rounded-full bg-white/95 px-3 py-1 text-xs font-bold text-amber-800 shadow">
+                          Add photos — families can’t see it yet
                         </span>
                       )}
                     </div>
-                    <div className="space-y-1 p-3">
-                      <p className="truncate font-semibold text-navy-950">{event.name}</p>
-                      <p className="text-xs text-slate-500">
+                    <div className="space-y-2 p-4">
+                      <p className="truncate font-display text-lg font-extrabold text-navy-950">
+                        {event.name}
+                      </p>
+                      <p className="text-sm text-slate-600">
                         {[
                           formatDate(event.eventDate),
                           counted(event.photoCount, 'photo', 'photos'),
-                          event.videoCount > 0
-                            ? counted(event.videoCount, 'video', 'videos')
-                            : null,
+                          counted(event.videoCount, 'video', 'videos'),
                         ]
                           .filter(Boolean)
                           .join(' · ')}
                       </p>
                       <div className="flex flex-wrap gap-1">
                         {event.visibleToAll ? (
-                          <Pill tone="brand">Whole school</Pill>
+                          <Pill tone="gold">Whole school</Pill>
                         ) : (
                           event.classrooms.map((classroom) => (
-                            <Pill key={classroom.id}>{classroom.label}</Pill>
+                            <Pill key={classroom.id}>{classroom.label.replace(' — ', ' ')}</Pill>
                           ))
                         )}
                       </div>
                     </div>
                   </Link>
-                );
-              })}
-            </div>
-          )}
-        </Card>
+                </li>
+              );
+            })}
+          </ul>
+        )}
 
-        <div className="space-y-5">
-          {drive.available && (
+        {drive.available && (
+          <div className="max-w-2xl">
             <Card title="Google Drive" description="Where the gallery’s photos are kept.">
               <DriveCard status={drive} flash={driveFlash(params)} />
             </Card>
-          )}
-          <Card title="New event" description="Name it and choose who sees it. Photos come next.">
-            <NewEventForm classrooms={classrooms} />
-          </Card>
-        </div>
+          </div>
+        )}
       </div>
     </>
   );

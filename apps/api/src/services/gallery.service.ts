@@ -51,10 +51,13 @@ const eventInclude = {
       },
     },
   },
+  // A picture uploaded only as the cover is not one of the event's photos.
   photos: {
+    where: { coverOnly: false },
     orderBy: [{ sortOrder: 'asc' as const }, { createdAt: 'asc' as const }],
     select: { id: true, fileId: true, caption: true },
   },
+  coverPhoto: { select: { id: true, fileId: true, caption: true } },
   videos: {
     orderBy: [{ sortOrder: 'asc' as const }, { createdAt: 'asc' as const }],
     select: { id: true, videoId: true, url: true, caption: true },
@@ -98,7 +101,8 @@ function toDetail(row: EventRow): GalleryEventDetail {
     })),
     photoCount: photos.length,
     videoCount: videos.length,
-    cover: photos[0] ?? null,
+    cover: row.coverPhoto ? toPhoto(row.coverPhoto) : (photos[0] ?? null),
+    coverChosen: row.coverPhoto !== null,
     coverVideo: videos[0] ?? null,
     createdAt: row.createdAt.toISOString(),
     photos,
@@ -349,7 +353,7 @@ async function releaseDriveFiles(fileIds: string[]): Promise<void> {
  */
 export async function uploadPhoto(
   eventId: string,
-  input: { name: string; bytes: Buffer; thumb: Buffer | null },
+  input: { name: string; bytes: Buffer; thumb: Buffer | null; coverOnly?: boolean },
   actorUserId: string,
 ): Promise<GalleryPhoto> {
   const schoolId = requireSchoolId();
@@ -427,6 +431,7 @@ export async function uploadPhoto(
           eventId,
           fileId: file.id,
           sortOrder: (event.photos[0]?.sortOrder ?? 0) + 1,
+          coverOnly: input.coverOnly ?? false,
         },
         select: { id: true, fileId: true, caption: true },
       });
@@ -445,6 +450,46 @@ export async function uploadPhoto(
     }
     throw error;
   }
+}
+
+/**
+ * The event's cover: one of its photos, or none — the first photo then
+ * stands in. A picture that was uploaded only as the cover is let go when it
+ * is replaced, so nothing is left behind that no event shows.
+ */
+export async function setCover(eventId: string, photoId: string | null): Promise<GalleryEventDetail> {
+  const event = await prisma.galleryEvent.findFirst({
+    where: { id: eventId },
+    select: { id: true, coverPhoto: { select: { id: true, fileId: true, coverOnly: true } } },
+  });
+  if (!event) throw ApiError.notFound('Event not found');
+
+  if (photoId) {
+    const photo = await prisma.galleryPhoto.findFirst({
+      where: { id: photoId, eventId },
+      select: { id: true },
+    });
+    if (!photo) throw ApiError.notFound('Photo not found');
+  }
+
+  await prisma.galleryEvent.update({ where: { id: eventId }, data: { coverPhotoId: photoId } });
+
+  const old = event.coverPhoto;
+  if (old && old.coverOnly && old.id !== photoId) {
+    await prisma.galleryPhoto.delete({ where: { id: old.id } });
+    await releaseDriveFiles([old.fileId]);
+  }
+  return getEvent(eventId);
+}
+
+/** A picture uploaded just for the cover — not added to the event's photos. */
+export async function uploadCover(
+  eventId: string,
+  input: { name: string; bytes: Buffer; thumb: Buffer | null },
+  actorUserId: string,
+): Promise<GalleryEventDetail> {
+  const photo = await uploadPhoto(eventId, { ...input, coverOnly: true }, actorUserId);
+  return setCover(eventId, photo.id);
 }
 
 /** A video the school put on its own YouTube channel, by its link. */
@@ -527,7 +572,12 @@ export async function eventsForChild(studentId: string): Promise<GalleryEventSum
   const rows = await prisma.galleryEvent.findMany({
     // An event with nothing in it yet is the office halfway through setting it
     // up, not something to show a family.
-    where: { AND: [where, { OR: [{ photos: { some: {} } }, { videos: { some: {} } }] }] },
+    where: {
+      AND: [
+        where,
+        { OR: [{ photos: { some: { coverOnly: false } } }, { videos: { some: {} } }] },
+      ],
+    },
     include: eventInclude,
     orderBy: newestFirst,
   });

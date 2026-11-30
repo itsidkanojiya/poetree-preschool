@@ -2436,6 +2436,10 @@ model GalleryEvent {
   /// rather than a default, so nothing reaches the whole school by accident.
   visibleToAll Boolean @default(false)
 
+  /// The picture families see first: one of the event's photos, or one
+  /// uploaded just for the cover. Null: the first photo stands in.
+  coverPhotoId String? @unique
+
   createdById String?
 
   createdAt DateTime @default(now())
@@ -2443,6 +2447,7 @@ model GalleryEvent {
 
   school     School                  @relation(fields: [schoolId], references: [id], onDelete: Cascade)
   createdBy  User?                   @relation("GalleryEventCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  coverPhoto GalleryPhoto?           @relation("GalleryEventCover", fields: [coverPhotoId], references: [id], onDelete: SetNull)
   classrooms GalleryEventClassroom[]
   photos     GalleryPhoto[]
   videos     GalleryVideo[]
@@ -2730,12 +2735,15 @@ model GalleryPhoto {
   fileId    String
   caption   String? @db.VarChar(200)
   sortOrder Int     @default(0)
+  /// Uploaded only as the event's cover: not one of its photos.
+  coverOnly Boolean @default(false)
 
   createdAt DateTime @default(now())
 
-  event  GalleryEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  file   FileObject   @relation("GalleryPhotoFile", fields: [fileId], references: [id], onDelete: Cascade)
-  school School       @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  event   GalleryEvent  @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  file    FileObject    @relation("GalleryPhotoFile", fields: [fileId], references: [id], onDelete: Cascade)
+  school  School        @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  coverOf GalleryEvent? @relation("GalleryEventCover")
 
   @@unique([eventId, fileId])
   @@index([schoolId, eventId, sortOrder])

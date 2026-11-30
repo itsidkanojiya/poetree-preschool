@@ -56,6 +56,7 @@ class GalleryEventItem {
     this.description,
     this.cover,
     this.coverVideo,
+    this.coverChosen = false,
   });
 
   factory GalleryEventItem.fromJson(Map<String, dynamic> json) {
@@ -74,6 +75,7 @@ class GalleryEventItem {
       coverVideo: coverVideo is Map<String, dynamic>
           ? GalleryVideoItem.fromJson(coverVideo)
           : null,
+      coverChosen: json['coverChosen'] as bool? ?? false,
       photos: (json['photos'] as List<dynamic>? ?? const [])
           .whereType<Map<String, dynamic>>()
           .map(GalleryPhotoItem.fromJson)
@@ -93,6 +95,10 @@ class GalleryEventItem {
   final int videoCount;
   final GalleryPhotoItem? cover;
   final GalleryVideoItem? coverVideo;
+
+  /// Whether the school picked the cover, rather than the first photo
+  /// standing in — only a picked one is worth a banner of its own.
+  final bool coverChosen;
   final List<GalleryPhotoItem> photos;
   final List<GalleryVideoItem> videos;
 

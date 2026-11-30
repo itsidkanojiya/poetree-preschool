@@ -43,8 +43,8 @@ export async function createEventAction(
   }
 
   revalidatePath('/school/gallery');
-  // Straight to the event: the next thing anybody does is add the photos.
-  redirect(`/school/gallery/${created.id}`);
+  // Straight to the event's three options: thumbnail, photos, videos.
+  redirect(`/school/gallery/${created.id}?new=1`);
 }
 
 export async function updateEventAction(
@@ -95,6 +95,25 @@ export async function uploadPhotoAction(
   eventId: string,
   formData: FormData,
 ): Promise<{ error?: string }> {
+  return sendPicture(`/gallery/events/${eventId}/photos/upload`, formData);
+}
+
+/** A picture just for the cover, sent the same way, not added to the photos. */
+export async function uploadCoverAction(
+  eventId: string,
+  formData: FormData,
+): Promise<{ error?: string }> {
+  return sendPicture(`/gallery/events/${eventId}/cover/upload`, formData);
+}
+
+/** One of the event's photos as its cover, or null for the first photo. */
+export async function setCoverAction(eventId: string, photoId: string | null): Promise<void> {
+  await apiFetch(`/gallery/events/${eventId}/cover`, { method: 'PUT', body: { photoId } });
+  revalidatePath('/school/gallery');
+  revalidatePath(`/school/gallery/${eventId}`);
+}
+
+async function sendPicture(path: string, formData: FormData): Promise<{ error?: string }> {
   const file = formData.get('photo');
   if (!(file instanceof File) || file.size === 0) return { error: 'No photo was sent.' };
   const thumb = formData.get('thumb');
@@ -105,7 +124,7 @@ export async function uploadPhotoAction(
     body.append('photo', file);
     if (thumb instanceof File && thumb.size > 0) body.append('thumb', thumb);
 
-    const response = await fetch(`${API_BASE_URL}/gallery/events/${eventId}/photos/upload`, {
+    const response = await fetch(`${API_BASE_URL}${path}`, {
       method: 'POST',
       headers: token ? { authorization: `Bearer ${token}` } : {},
       body,

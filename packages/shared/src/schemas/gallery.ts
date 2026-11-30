@@ -62,6 +62,10 @@ export type AddGalleryPhotosInput = z.infer<typeof addGalleryPhotosSchema>;
  * channel — Unlisted, so only those with the link find it — and pastes the
  * link here. Nothing of the video is stored on this platform.
  */
+/** The event's cover: one of its photos, or null for the first photo. */
+export const setGalleryCoverSchema = z.object({ photoId: idSchema.nullable() });
+export type SetGalleryCoverInput = z.infer<typeof setGalleryCoverSchema>;
+
 export const addGalleryVideoSchema = z.object({
   url: z
     .string()
@@ -141,8 +145,10 @@ export interface GalleryEventSummary {
   classrooms: Array<{ id: string; label: string }>;
   photoCount: number;
   videoCount: number;
-  /** The first photo, for the tile. */
+  /** The cover the office chose, or the first photo, for the tile. */
   cover: GalleryPhoto | null;
+  /** Whether the office chose the cover, rather than the first photo standing in. */
+  coverChosen: boolean;
   /** The first video, for the tile of an event that has no photos. */
   coverVideo: GalleryVideo | null;
   createdAt: string;

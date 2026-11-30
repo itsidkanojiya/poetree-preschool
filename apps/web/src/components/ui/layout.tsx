@@ -6,23 +6,45 @@ import { IconAlert, IconBan, IconCheck, IconClock, IconInbox } from '@/component
 /* Page furniture                                                             */
 /* -------------------------------------------------------------------------- */
 
+/** The colour of each part of the school, as the menu shows it. */
+const AREA = {
+  people: 'bg-sky-100 text-sky-700',
+  money: 'bg-emerald-100 text-emerald-700',
+  classes: 'bg-violet-100 text-violet-700',
+  office: 'bg-amber-100 text-amber-700',
+} as const;
+export type Area = keyof typeof AREA;
+
 export function PageHeader({
   title,
   description,
   action,
   eyebrow,
+  icon,
+  area = 'people',
 }: {
   title: string;
   description?: string;
   action?: ReactNode;
   eyebrow?: ReactNode;
+  /** Shown in the area's colour beside the title. */
+  icon?: ReactNode;
+  area?: Area;
 }) {
   return (
     <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
         {eyebrow && <div className="mb-1.5">{eyebrow}</div>}
-        <h1 className="font-display text-[1.9rem] font-extrabold leading-tight tracking-tight text-navy-950">
-          {title}
+        <h1 className="flex items-center gap-3 font-display text-[1.9rem] font-extrabold leading-tight tracking-tight text-navy-950">
+          {icon && (
+            <span
+              className={`grid h-11 w-11 shrink-0 place-items-center rounded-2xl ${AREA[area]}`}
+              aria-hidden="true"
+            >
+              {icon}
+            </span>
+          )}
+          <span className="min-w-0">{title}</span>
         </h1>
         {description && (
           <p className="mt-1.5 max-w-2xl text-[0.9375rem] leading-relaxed text-slate-600">
@@ -261,9 +283,11 @@ export function Pill({
   tone = 'neutral',
 }: {
   children: ReactNode;
-  tone?: 'neutral' | 'brand' | 'gold';
+  tone?: 'neutral' | 'brand' | 'gold' | 'good' | 'bad';
 }) {
   const tones = {
+    good: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
+    bad: 'bg-rose-50 text-rose-700 ring-rose-200',
     neutral: 'bg-slate-100 text-slate-600 ring-slate-200',
     brand: 'bg-navy-50 text-navy-700 ring-navy-200',
     gold: 'bg-gold-50 text-gold-800 ring-gold-200',
@@ -295,7 +319,7 @@ export function Avatar({
   photoUrl,
 }: {
   name: string;
-  size?: 'sm' | 'md';
+  size?: 'sm' | 'md' | 'xl';
   /** An API path. Proxied so the httpOnly cookie's token can be attached. */
   photoUrl?: string | null;
 }) {
@@ -310,7 +334,12 @@ export function Avatar({
   let hash = 0;
   for (let i = 0; i < name.length; i += 1) hash = (hash + name.charCodeAt(i)) % AVATAR_TONES.length;
 
-  const dimensions = size === 'sm' ? 'h-7 w-7 text-[0.65rem]' : 'h-9 w-9 text-xs';
+  const dimensions =
+    size === 'sm'
+      ? 'h-7 w-7 text-[0.65rem]'
+      : size === 'xl'
+        ? 'h-24 w-24 text-3xl ring-4 ring-white shadow-raised'
+        : 'h-9 w-9 text-xs';
 
   const fileId = photoUrl?.split('/').pop();
   if (fileId) {

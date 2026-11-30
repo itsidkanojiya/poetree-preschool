@@ -7,6 +7,8 @@ import {
   addTeacherRoleSchema,
   addGalleryPhotosSchema,
   addGalleryVideoSchema,
+  setGalleryCoverSchema,
+  type SetGalleryCoverInput,
   connectGalleryDriveSchema,
   createGalleryEventSchema,
   moveGalleryToDriveSchema,
@@ -772,6 +774,40 @@ schoolAdminRouter.post(
       req.auth!.userId,
     );
     res.status(201).json(created);
+  }),
+);
+
+/** The cover: one of the event's photos, or null for the first photo. */
+schoolAdminRouter.put(
+  '/gallery/events/:id/cover',
+  requirePermission('notice:manage'),
+  validate({ params: idParamSchema, body: setGalleryCoverSchema }),
+  asyncHandler(async (req, res) => {
+    res.json(
+      await galleryService.setCover(idOf(req), body<SetGalleryCoverInput>(req).photoId),
+    );
+  }),
+);
+
+/** A picture uploaded only as the cover, the same way a photo is. */
+schoolAdminRouter.post(
+  '/gallery/events/:id/cover/upload',
+  requirePermission('notice:manage'),
+  validate({ params: idParamSchema }),
+  receiveGalleryPhoto,
+  // Multer finishes outside the request's async context; see file.routes.ts.
+  tenantContext,
+  asyncHandler(async (req, res) => {
+    const files = req.files as Record<string, Express.Multer.File[] | undefined> | undefined;
+    const photo = files?.photo?.[0];
+    if (!photo) throw ApiError.badRequest('No picture was sent');
+
+    const event = await galleryService.uploadCover(
+      idOf(req),
+      { name: photo.originalname, bytes: photo.buffer, thumb: files?.thumb?.[0]?.buffer ?? null },
+      req.auth!.userId,
+    );
+    res.status(201).json(event);
   }),
 );
 

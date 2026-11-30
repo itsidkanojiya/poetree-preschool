@@ -147,6 +147,8 @@ export async function updateAcademicYear(
       startDate: { lte: endDate },
       endDate: { gte: startDate },
     },
+    // The earliest, so the message names the same year every time.
+    orderBy: { startDate: 'asc' },
     select: { name: true, startDate: true, endDate: true },
   });
   if (overlapping) {

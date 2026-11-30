@@ -69,11 +69,11 @@ describe.skipIf(!dbUp)('academic years and classrooms', () => {
         .send({ name: '2026-27' });
       expect(taken.status).toBe(409);
 
-      // Into the seeded 2026-27 (June 2026 – April 2027).
+      // Into the seeded 2026-27 (June 2026 – April 2027) and nothing else.
       const overlap = await api
         .patch(`${BASE}/academic-years/${made.body.id}`)
         .set(auth(admin))
-        .send({ startDate: '2027-03-01' });
+        .send({ startDate: '2026-10-01', endDate: '2027-02-01' });
       expect(overlap.status).toBe(409);
       expect(overlap.body.error.message).toContain('2026-27');
     });

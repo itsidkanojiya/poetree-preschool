@@ -12,6 +12,7 @@ import { assertCanReadStudent } from './scope.service.js';
 import { imageBytes } from './printAssets.service.js';
 import { SIDES, type CardData } from './idCardLayouts.js';
 import { studentName } from '../lib/names.js';
+import { activeCard } from './idCardIssue.service.js';
 
 /**
  * The card a child wears on a lanyard.
@@ -118,6 +119,9 @@ async function load(studentId: string): Promise<{
   });
   if (!student) throw ApiError.notFound('Student not found');
 
+  // The issued card the child carries now: its number and date are printed.
+  const issued = await activeCard(studentId);
+
   const guardian = student.guardians[0]?.parentProfile.user;
   const classroom = student.enrolments[0]?.classroom;
   const address = [student.addressLine1, student.city].filter(Boolean).join(', ') || null;
@@ -154,6 +158,8 @@ async function load(studentId: string): Promise<{
       address,
       guardianName: guardian?.name ?? null,
       guardianPhone: guardian?.phone ?? null,
+      cardNo: issued?.cardNo ?? null,
+      validUntil: issued ? printedDate(issued.validUntil) : null,
     },
   };
 }
@@ -242,7 +248,11 @@ export async function studentIdCard(studentId: string): Promise<{
  * A school issues these in one go at the start of a year. One request per child
  * would be eighty downloads and eighty chances to miss one.
  */
-export async function classroomIdCards(classroomId: string): Promise<{
+export async function classroomIdCards(
+  classroomId: string,
+  /** Only these children of the class, when given. */
+  only?: string[],
+): Promise<{
   buffer: Buffer;
   filename: string;
 }> {
@@ -263,6 +273,7 @@ export async function classroomIdCards(classroomId: string): Promise<{
 
   const children = classroom.enrolments
     .map((enrolment) => enrolment.student)
+    .filter((student) => !only || only.includes(student.id))
     .sort((a, b) => a.firstName.localeCompare(b.firstName));
 
   if (children.length === 0) {
@@ -312,6 +323,9 @@ export async function studentIdCardData(studentId: string): Promise<{
   guardianName: string | null;
   guardianPhone: string | null;
   address: string | null;
+  /** The issued card's number and "valid till" date, while it is active. */
+  cardNo: string | null;
+  validUntil: string | null;
 }> {
   // The switches are already applied by load(), so the phone cannot say more
   // than the card in the child's pocket.
@@ -339,5 +353,7 @@ export async function studentIdCardData(studentId: string): Promise<{
     guardianName: student.guardianName,
     guardianPhone: student.guardianPhone,
     address: student.address,
+    cardNo: student.cardNo,
+    validUntil: student.validUntil,
   };
 }

@@ -197,7 +197,13 @@ export type HolidayType = (typeof HOLIDAY_TYPES)[number];
 /* -------------------------------------------------------------------------- */
 
 /** Gapless per-school counters. Receipt numbers must never collide or skip. */
-export const SEQUENCE_KINDS = ['ADMISSION', 'RECEIPT', 'INVOICE', 'CERTIFICATE'] as const;
+export const SEQUENCE_KINDS = [
+  'ADMISSION',
+  'RECEIPT',
+  'INVOICE',
+  'CERTIFICATE',
+  'ID_CARD',
+] as const;
 export type SequenceKind = (typeof SEQUENCE_KINDS)[number];
 
 export const FILE_VISIBILITIES = ['PRIVATE', 'SCHOOL', 'PUBLIC'] as const;
@@ -272,6 +278,12 @@ export const AUDIT_ACTIONS = [
   'SCHOOL_REACTIVATED',
   // Permanent deletes: each erases the record and what hangs off it, for good.
   'STUDENT_ERASED',
+  'ACADEMIC_YEAR_UPDATED',
+  'ACADEMIC_YEAR_DELETED',
+  'CLASSROOM_UPDATED',
+  'ID_CARD_ISSUED',
+  'ID_CARD_UPDATED',
+  'ID_CARD_DELETED',
   'PAYMENT_DELETED',
   'INVOICE_DELETED',
   'NOTICE_DELETED',

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import type {
+  IdCardRecord,
   ClassroomSummary,
   ParentSummary,
   StudentChange,
@@ -24,6 +25,9 @@ import { FamilyCard } from './family';
 import { removeStudentAction, restoreStudentAction } from '../../removal-actions';
 import { RestoreButton } from '../../restore-button';
 import { OutcomeToast } from '../../outcome-toast';
+import { SubmitButton } from '@/components/ui/form';
+import { issueCardsAction } from '../../id-cards/actions';
+import { CardManage, CardStatus } from '../../id-cards/manage';
 
 const TYPE_LABELS: Record<string, string> = {
   PHOTO: 'Photograph',
@@ -153,6 +157,58 @@ function eraseBody(name: string, parents: string) {
   );
 }
 
+/**
+ * The child's ID cards: the one in use, with Print, and the ones before it.
+ * Issuing here records a numbered card, as the ID cards page does.
+ */
+function IdCardSection({ studentId, cards }: { studentId: string; cards: IdCardRecord[] }) {
+  const back = `/school/students/${studentId}`;
+  const inUse = cards.find((card) => card.status === 'ACTIVE');
+  return (
+    <Card
+      title="ID card"
+      action={
+        <a
+          href={`/school/documents?kind=id-card&id=${studentId}`}
+          target="_blank"
+          rel="noopener"
+          className="inline-flex min-h-[40px] items-center rounded-xl px-3 text-sm font-medium text-navy-900 ring-1 ring-inset ring-navy-950/15 hover:bg-navy-50"
+        >
+          {inUse ? 'Print' : 'Preview'}
+        </a>
+      }
+    >
+      {!inUse && (
+        <form action={issueCardsAction.bind(null, [studentId], back)} className="mb-4">
+          <p className="mb-3 text-sm text-slate-600">
+            No card in use. Issuing gives a numbered card, valid till the end of the year.
+          </p>
+          <SubmitButton pendingLabel="Issuing…">Issue a card</SubmitButton>
+        </form>
+      )}
+      {cards.length > 0 && (
+        <ul className="space-y-3">
+          {cards.map((card) => (
+            <li key={card.id} className="space-y-2">
+              <div className="flex flex-wrap items-center gap-3 text-sm">
+                <span className="font-mono font-semibold text-navy-950">{card.cardNo}</span>
+                <span className="text-slate-600">
+                  issued {formatDate(card.issuedOn)} · till {formatDate(card.validUntil)}
+                </span>
+                <CardStatus card={card} />
+              </div>
+              {card.note && <p className="text-xs text-slate-500">{card.note}</p>}
+              {card.status !== 'REPLACED' && card.status !== 'CANCELLED' && (
+                <CardManage card={card} back={back} />
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
 const TABS = ['overview', 'fees', 'documents', 'history'] as const;
 type Tab = (typeof TABS)[number];
 
@@ -192,6 +248,11 @@ export default async function StudentDetailPage({
       restored={(name) => `${name} is back on the roll, without a class — place them in one.`}
       messages={{
         added: (name) => `${name} is added. Link a second parent below if there is one.`,
+        issued: () => 'The ID card is issued. Print it from the ID card section.',
+        'none-issued': () => 'The child already holds a card in use.',
+        'card-lost': (no) => `${no} is marked lost.`,
+        'card-cancelled': (no) => `${no} is cancelled.`,
+        'card-replaced': (no) => `${no} is issued in its place.`,
         primary: (name) => `${name} is the main contact now.`,
         unlinked: (name) =>
           `${name} is unlinked from ${student.fullName}. Their account is as it was.`,
@@ -240,7 +301,7 @@ export default async function StudentDetailPage({
     );
   }
 
-  const [classrooms, parents, documents, history, ledger] = await Promise.all([
+  const [classrooms, parents, documents, history, ledger, idCards] = await Promise.all([
     apiFetch<ClassroomSummary[]>('/classrooms'),
     tab === 'overview'
       ? Promise.all(
@@ -256,6 +317,7 @@ export default async function StudentDetailPage({
       : Promise.resolve([]),
     tab === 'history' ? apiFetch<StudentChange[]>(`/students/${id}/history`) : Promise.resolve([]),
     tab === 'fees' ? apiFetch<Ledger>(`/fees/students/${id}/ledger`) : Promise.resolve(null),
+    tab === 'overview' ? apiFetch<IdCardRecord[]>(`/students/${id}/id-cards`) : Promise.resolve([]),
   ]);
 
   // This year's sections to move between, and the child's own even if it is
@@ -434,6 +496,7 @@ export default async function StudentDetailPage({
               <Card title="Photograph">
                 <StudentPhotoForm studentId={student.id} />
               </Card>
+              <IdCardSection studentId={student.id} cards={idCards} />
             </div>
           </div>
         </>

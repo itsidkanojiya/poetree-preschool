@@ -10,6 +10,7 @@ import {
   IconClipboard,
   IconDownload,
   IconClassroom,
+  IconIdCard,
   IconHome,
   IconImage,
   IconMegaphone,
@@ -136,6 +137,7 @@ const SCHOOL_NAV: NavGroup[] = [
     tone: 'classes',
     items: [
       { href: '/school/classrooms', label: 'Classrooms', icon: <IconClassroom size={18} /> },
+      { href: '/school/id-cards', label: 'ID cards', icon: <IconIdCard size={18} /> },
       { href: '/school/timetable', label: 'Timetable', icon: <IconCalendar size={18} /> },
       // Term report cards: set up here, filled in by class teachers, sent from here.
       { href: '/school/results', label: 'Results', icon: <IconReport size={18} /> },

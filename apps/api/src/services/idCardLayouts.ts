@@ -61,6 +61,9 @@ export interface CardData {
     photo: Buffer | null;
     guardianName: string | null;
     guardianPhone: string | null;
+    /** The issued card's number and "valid till" date, while it is active. */
+    cardNo: string | null;
+    validUntil: string | null;
   };
 }
 
@@ -357,6 +360,19 @@ interface Field {
 }
 
 /**
+ * The issued card's number and month of expiry on one line — "IDC-0042 · till
+ * 04/2027", as cards print it — so it costs a card one row. It comes before the
+ * ticked extras: once a card is issued, its number is how the office tells it
+ * from a lost one.
+ */
+function issuedCard(student: CardData['student']): string | null {
+  if (!student.cardNo) return null;
+  // dd/mm/yyyy → mm/yyyy
+  const until = student.validUntil?.slice(3);
+  return until ? `${student.cardNo} · till ${until}` : student.cardNo;
+}
+
+/**
  * The grid under the name and grade: birth date, batch, mobile and address on
  * every card, then the numbers the school ticked.
  */
@@ -370,6 +386,8 @@ function classicFields(student: CardData['student']): Field[] {
   // The address before the numbers: it is compulsory, they are not, and if
   // anything has to give way on a small card it is the optional one.
   fields.push({ label: 'Address', value: student.address ?? '—', wide: true, lines: 2 });
+  const card = issuedCard(student);
+  if (card) fields.push({ label: 'Card', value: card });
   if (student.admissionNo) fields.push({ label: 'Admission no', value: student.admissionNo });
   if (student.grNo) fields.push({ label: 'GR no', value: student.grNo });
   return fields;
@@ -793,6 +811,8 @@ function bannerRows(student: CardData['student']): Row[] {
     ['MOBILE', student.guardianPhone ?? '—'],
     ['ADDRESS', student.address ?? '—', 3],
   ];
+  const card = issuedCard(student);
+  if (card) rows.push(['CARD', card]);
   if (student.admissionNo) rows.push(['ADMISSION NO', student.admissionNo]);
   if (student.grNo) rows.push(['GR NO', student.grNo]);
   if (student.bloodGroup) rows.push(['BLOOD GROUP', student.bloodGroup]);
@@ -985,6 +1005,9 @@ function drawFront(doc: PDFKit.PDFDocument, data: CardData): void {
 
   // The front says who the child is; the back, how to reach their family.
   const rows: Row[] = [['BATCH', student.batch ?? '—']];
+  const card = issuedCard(student);
+  // Two lines, so an upright card wraps the date instead of cutting it.
+  if (card) rows.push(['CARD', card, 2]);
   if (student.admissionNo) rows.push(['ADMISSION NO', student.admissionNo]);
   if (student.grNo) rows.push(['GR NO', student.grNo]);
 

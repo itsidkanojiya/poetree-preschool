@@ -183,6 +183,38 @@ void main() {
     });
   }
 
+  for (final layout in ['CLASSIC', 'BANNER', 'FRONT_BACK']) {
+    testWidgets('$layout shows the issued card’s number and date', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(420, 1600));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      Get.put<ApiService>(
+        ApiService()
+          ..client = ApiClient(
+            _NoTokens(),
+            dio: Dio()
+              ..httpClientAdapter = _Api({
+                'layout': layout,
+                'cardNo': 'IDC-0042',
+                'validUntil': '30/04/2027',
+              }),
+          ),
+      );
+      Get.put(IdCardController(studentId: 's1', childName: 'Aarav'));
+
+      await tester.pumpWidget(const GetMaterialApp(home: IdCardView()));
+      for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+
+      expect(find.textContaining('IDC-0042'), findsOneWidget);
+      expect(find.textContaining('30/04/2027'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('no signature printed: no signature asked for', (tester) async {
     await tester.binding.setSurfaceSize(const Size(420, 1600));
     addTearDown(() => tester.binding.setSurfaceSize(null));

@@ -26,6 +26,9 @@ import {
   listStudentsQuerySchema,
   listUsersQuerySchema,
   updateClassroomSchema,
+  updateAcademicYearSchema,
+  issueIdCardsSchema,
+  updateIdCardSchema,
   updateParentSchema,
   updateStudentSchema,
   updateSubjectSchema,
@@ -62,6 +65,9 @@ import type {
   ListStudentsQuery,
   ListUsersQuery,
   UpdateClassroomInput,
+  UpdateAcademicYearInput,
+  IssueIdCardsInput,
+  UpdateIdCardInput,
   UpdateParentInput,
   UpdateStudentInput,
   UpdateRegistrationInput,
@@ -97,6 +103,7 @@ import * as idCards from '../services/idCard.service.js';
 import * as dashboard from '../services/dashboard.service.js';
 import * as studentService from '../services/student.service.js';
 import * as erase from '../services/erase.service.js';
+import * as idCardIssues from '../services/idCardIssue.service.js';
 import * as exportService from '../services/export.service.js';
 import { exportLimiter } from '../middleware/exportLimiter.js';
 import { writeAuditLogSafe } from '../services/audit.service.js';
@@ -636,7 +643,46 @@ schoolAdminRouter.patch(
   '/classrooms/:id',
   validate({ params: idParamSchema, body: updateClassroomSchema }),
   asyncHandler(async (req, res) => {
-    res.json(await classroomService.updateClassroom(idOf(req), body<UpdateClassroomInput>(req)));
+    res.json(
+      await classroomService.updateClassroom(
+        idOf(req),
+        body<UpdateClassroomInput>(req),
+        req.auth!.userId,
+      ),
+    );
+  }),
+);
+
+schoolAdminRouter.patch(
+  '/academic-years/:id',
+  validate({ params: idParamSchema, body: updateAcademicYearSchema }),
+  asyncHandler(async (req, res) => {
+    res.json(
+      await classroomService.updateAcademicYear(
+        idOf(req),
+        body<UpdateAcademicYearInput>(req),
+        req.auth!.userId,
+      ),
+    );
+  }),
+);
+
+/** Only one year is current; this one becomes it. */
+schoolAdminRouter.post(
+  '/academic-years/:id/current',
+  validate({ params: idParamSchema }),
+  asyncHandler(async (req, res) => {
+    res.json(await classroomService.setCurrentAcademicYear(idOf(req), req.auth!.userId));
+  }),
+);
+
+/** An unused year, with its holidays. A year in use is refused. */
+schoolAdminRouter.delete(
+  '/academic-years/:id',
+  validate({ params: idParamSchema }),
+  asyncHandler(async (req, res) => {
+    await classroomService.deleteAcademicYear(idOf(req), req.auth!.userId);
+    res.status(204).end();
   }),
 );
 
@@ -1026,15 +1072,88 @@ schoolAdminRouter.get(
   }),
 );
 
-/** A whole class in one file, which is how a year actually starts. */
+/**
+ * A whole class in one file, which is how a year actually starts — or just the
+ * children named in `studentIds` (comma-separated), the ones just issued.
+ */
 schoolAdminRouter.get(
   '/classrooms/:id/id-cards',
   validate({ params: idParamSchema }),
   asyncHandler(async (req, res) => {
-    const { buffer, filename } = await idCards.classroomIdCards(idOf(req));
+    const only =
+      typeof req.query.studentIds === 'string'
+        ? req.query.studentIds.split(',').filter(Boolean)
+        : undefined;
+    const { buffer, filename } = await idCards.classroomIdCards(idOf(req), only);
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `inline; filename="${filename}"`);
     res.send(buffer);
+  }),
+);
+
+/* -------------------------------------------------------------------------- */
+/* Issued ID cards — the record of each card handed out                       */
+/* -------------------------------------------------------------------------- */
+
+/** A class: each child and their latest card. */
+schoolAdminRouter.get(
+  '/id-cards',
+  validate({ query: z.object({ classroomId: idSchema }) }),
+  asyncHandler(async (req, res) => {
+    res.json(await idCardIssues.classCards(String(req.query.classroomId)));
+  }),
+);
+
+/** One child's cards, newest first. */
+schoolAdminRouter.get(
+  '/students/:id/id-cards',
+  validate({ params: idParamSchema }),
+  asyncHandler(async (req, res) => {
+    res.json(await idCardIssues.studentCards(idOf(req)));
+  }),
+);
+
+/** Cards for these children; any already holding an active card are skipped. */
+schoolAdminRouter.post(
+  '/id-cards/issue',
+  validate({ body: issueIdCardsSchema }),
+  asyncHandler(async (req, res) => {
+    res
+      .status(201)
+      .json(await idCardIssues.issueCards(body<IssueIdCardsInput>(req), req.auth!.userId));
+  }),
+);
+
+schoolAdminRouter.patch(
+  '/id-cards/:id',
+  validate({ params: idParamSchema, body: updateIdCardSchema }),
+  asyncHandler(async (req, res) => {
+    res.json(
+      await idCardIssues.updateCard(idOf(req), body<UpdateIdCardInput>(req), req.auth!.userId),
+    );
+  }),
+);
+
+/** A new card in place of this one; this one reads Replaced. */
+schoolAdminRouter.post(
+  '/id-cards/:id/reissue',
+  validate({ params: idParamSchema }),
+  asyncHandler(async (req, res) => {
+    res.status(201).json(await idCardIssues.reissueCard(idOf(req), req.auth!.userId));
+  }),
+);
+
+/** A card record, for good. The card number is typed back. */
+schoolAdminRouter.delete(
+  '/id-cards/:id',
+  validate({ params: idParamSchema, body: confirmDeleteSchema }),
+  asyncHandler(async (req, res) => {
+    await idCardIssues.deleteCard(
+      idOf(req),
+      body<ConfirmDeleteInput>(req).confirm,
+      req.auth!.userId,
+    );
+    res.status(204).end();
   }),
 );
 

@@ -33,6 +33,14 @@ export const createAcademicYearSchema = z
   });
 export type CreateAcademicYearInput = z.infer<typeof createAcademicYearSchema>;
 
+/** Name and dates; "current" has its own action, so only one year ever is. */
+export const updateAcademicYearSchema = z.object({
+  name: z.string().trim().min(4).max(40).optional(),
+  startDate: z.coerce.date().optional(),
+  endDate: z.coerce.date().optional(),
+});
+export type UpdateAcademicYearInput = z.infer<typeof updateAcademicYearSchema>;
+
 /* -------------------------------------------------------------------------- */
 /* Classroom                                                                  */
 /* -------------------------------------------------------------------------- */
@@ -47,7 +55,7 @@ export const createClassroomSchema = z.object({
   /** "A", "B", "Sunflower" — free text, unique per level per academic year. */
   section: z.string().trim().min(1).max(40),
   classTeacherId: idSchema.nullable().optional(),
-  capacity: z.number().int().min(1).max(200).optional(),
+  capacity: z.number().int().min(1).max(200).nullable().optional(),
 });
 export type CreateClassroomInput = z.infer<typeof createClassroomSchema>;
 

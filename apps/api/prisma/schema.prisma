@@ -279,6 +279,7 @@ enum SequenceKind {
   RECEIPT
   INVOICE
   CERTIFICATE
+  ID_CARD
 }
 
 /// Where a child's report card is: the teacher filling it in, the office
@@ -516,6 +517,7 @@ model School {
   studentGuardians         StudentGuardian[]
   studentEnrolments        StudentEnrolment[]
   studentDocuments         StudentDocument[]
+  idCardIssues             IdCardIssue[]
   academicYears            AcademicYear[]
   classrooms               Classroom[]
   classroomTeachers        ClassroomTeacher[]
@@ -1008,6 +1010,7 @@ model Student {
   guardians           StudentGuardian[]
   enrolments          StudentEnrolment[]
   documents           StudentDocument[]
+  idCardIssues        IdCardIssue[]
   registrations       ParentRegistration[]
   attendanceRecords   AttendanceRecord[]
   homeworkSubmissions HomeworkSubmission[]
@@ -1083,6 +1086,43 @@ model StudentDocument {
 
   @@index([schoolId, studentId])
   @@map("student_documents")
+}
+
+/// Where an issued ID card stands. Only an ACTIVE card is printed with its
+/// number; a lost or cancelled one stays on record, and REPLACED points at the
+/// card issued in its place.
+enum IdCardStatus {
+  ACTIVE
+  LOST
+  CANCELLED
+  REPLACED
+}
+
+/// An ID card the school issued: its number (IDC-0001, never reused), the
+/// child, and until when it is valid. Previewing a card makes no record.
+model IdCardIssue {
+  id        String @id @default(cuid())
+  schoolId  String
+  studentId String
+
+  cardNo         String       @db.VarChar(40)
+  issuedOn       DateTime
+  validUntil     DateTime
+  status         IdCardStatus @default(ACTIVE)
+  note           String?      @db.VarChar(200)
+  /// The number of the card this one replaced, if any.
+  replacesCardNo String?      @db.VarChar(40)
+  issuedById     String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  school  School  @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([schoolId, cardNo])
+  @@index([schoolId, studentId])
+  @@map("id_card_issues")
 }
 
 /// Many-to-many: a student may have two guardians, a parent several children.

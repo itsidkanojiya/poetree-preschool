@@ -94,6 +94,8 @@ class _Card {
     required this.address,
     required this.signature,
     required this.principalName,
+    required this.cardNo,
+    required this.validUntil,
   });
 
   factory _Card.from(Map<String, dynamic> data) {
@@ -137,6 +139,9 @@ class _Card {
       // Null unless the school prints the principal's signature on cards.
       signature: file('signatureUrl'),
       principalName: text('principalName'),
+      // The issued card in use: its number and "valid till" date.
+      cardNo: text('cardNo'),
+      validUntil: text('validUntil'),
     );
   }
 
@@ -163,6 +168,10 @@ class _Card {
   /// The principal's signature, as printed on the card.
   final String? signature;
   final String? principalName;
+
+  /// The issued card's number and the day it is valid till, while in use.
+  final String? cardNo;
+  final String? validUntil;
 
   /// White or near-black, whichever contrasts more with the school's colour —
   /// the same rule as the printed card, so a saffron gets dark text.
@@ -445,6 +454,10 @@ class _ClassicCard extends StatelessWidget {
       if (card.admissionNo != null) ('Admission no.', card.admissionNo!),
       if (card.grNo != null) ('GR no.', card.grNo!),
     ];
+    final issued = <(String, String)>[
+      if (card.cardNo != null) ('Card no.', card.cardNo!),
+      if (card.validUntil != null) ('Valid till', card.validUntil!),
+    ];
     final rows = <List<(String, String)>>[
       [
         if (card.dateOfBirth != null) ('Birth date', card.dateOfBirth!),
@@ -456,6 +469,7 @@ class _ClassicCard extends StatelessWidget {
       ],
       if (card.address != null) [('Address', card.address!)],
       if (numbers.isNotEmpty) numbers,
+      if (issued.isNotEmpty) issued,
     ].where((row) => row.isNotEmpty).toList();
 
     final contact = [
@@ -728,6 +742,8 @@ class _BannerCard extends StatelessWidget {
       if (card.admissionNo != null) ('Adm. no.', card.admissionNo!),
       if (card.grNo != null) ('GR no.', card.grNo!),
       if (card.bloodGroup != null) ('Blood group', card.bloodGroup!),
+      if (card.cardNo != null) ('Card no.', card.cardNo!),
+      if (card.validUntil != null) ('Valid till', card.validUntil!),
     ];
 
     return ColoredBox(
@@ -890,6 +906,8 @@ class _FrontCard extends StatelessWidget {
       if (card.grNo != null) ('GR no.', card.grNo!),
       if (card.dateOfBirth != null) ('Birth date', card.dateOfBirth!),
       if (card.bloodGroup != null) ('Blood group', card.bloodGroup!),
+      if (card.cardNo != null) ('Card no.', card.cardNo!),
+      if (card.validUntil != null) ('Valid till', card.validUntil!),
     ];
 
     return CustomPaint(

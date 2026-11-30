@@ -17,6 +17,7 @@ export * from './schemas/catalogue.js';
 export * from './schemas/standard.js';
 export * from './schemas/book.js';
 export * from './schemas/gallery.js';
+export * from './schemas/idCards.js';
 export * from './schemas/fees.js';
 export * from './feeSchedule.js';
 export * from './schemas/results.js';

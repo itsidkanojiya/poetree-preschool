@@ -25,6 +25,8 @@ export const TENANT_MODELS = new Set<string>([
   'StudentGuardian',
   'StudentEnrolment',
   'StudentDocument',
+  // The ID cards the school issued, each with its number.
+  'IdCardIssue',
   // A parent's own request to join, before the school has agreed to it.
   //
   // Listed here so the school's queue is filtered to its own requests like

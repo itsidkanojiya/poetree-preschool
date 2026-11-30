@@ -796,6 +796,7 @@ const profileSelect = {
   idCardOrientation: true,
   idCardShowAdmissionNo: true,
   idCardShowGrNo: true,
+  idCardShowSignature: true,
   admissionNoMode: true,
   birthdayWishesEnabled: true,
 } as const;
@@ -832,6 +833,7 @@ function toProfile(row: {
     idCardOrientation: school.idCardOrientation,
     idCardShowAdmissionNo: school.idCardShowAdmissionNo,
     idCardShowGrNo: school.idCardShowGrNo,
+    idCardShowSignature: school.idCardShowSignature,
     admissionNoMode: school.admissionNoMode,
     birthdayWishesEnabled: school.birthdayWishesEnabled,
   };

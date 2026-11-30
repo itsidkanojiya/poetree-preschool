@@ -131,6 +131,7 @@ export async function updateIdCardAction(
         idCardShowAdmissionNo: formData.get('idCardShowAdmissionNo') === 'on',
         idCardShowGrNo: formData.get('idCardShowGrNo') === 'on',
         idCardShowBloodGroup: formData.get('idCardShowBloodGroup') === 'on',
+        idCardShowSignature: formData.get('idCardShowSignature') === 'on',
       },
     });
   } catch (error) {

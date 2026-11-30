@@ -259,6 +259,10 @@ async function assertMayRead(fileId: string): Promise<void> {
         },
         // The screenshot of a payment they sent for their own child.
         { paymentProofs: { some: { studentId: { in: studentIds } } } },
+        // Their school's logo and — while it is printed on ID cards — the
+        // principal's signature, both shown on the child's card in the app.
+        { brandedSchools: { some: {} } },
+        { signedSchools: { some: { idCardShowSignature: true } } },
       ],
     },
     select: { id: true },

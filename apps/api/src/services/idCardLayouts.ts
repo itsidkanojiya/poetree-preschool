@@ -41,6 +41,9 @@ export interface CardData {
     phone: string | null;
     primaryColor: string;
     logo: Buffer | null;
+    /** The principal's signature, when the school prints it. */
+    signature: Buffer | null;
+    principalName: string | null;
   };
   student: {
     name: string;
@@ -273,6 +276,68 @@ function fittedColonRows(
     ...style,
     size: style.size * scale,
     gap: style.gap * scale,
+  });
+}
+
+/** How tall the signature block is on a card, at its unit. */
+const signatureHeight = (u: number) => mm(8.5) * u;
+
+/**
+ * The principal's signature over a line, and who signed under it. Fitted into
+ * its box whatever the picture's shape, never stretched.
+ */
+function signatureBlock(
+  doc: PDFKit.PDFDocument,
+  school: CardData['school'],
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+): void {
+  const u = unit(doc);
+  const labelSize = 4.4 * u;
+  const lineY = y + height - labelSize * 1.9;
+  const signature = school.signature;
+  if (signature) {
+    tryImage(() => {
+      doc.image(signature, x, y, {
+        fit: [width, lineY - y - mm(0.4) * u],
+        align: 'center',
+        valign: 'bottom',
+      });
+    });
+  }
+  doc
+    .save()
+    .moveTo(x, lineY)
+    .lineTo(x + width, lineY)
+    .lineWidth(0.5)
+    .strokeColor(CARD_MUTED)
+    .stroke()
+    .restore();
+  // "Name, Principal" when it fits, shrunk to no less than the printable
+  // floor; on a narrow card the name alone, then just "Principal".
+  const choices = school.principalName
+    ? [`${school.principalName}, Principal`, school.principalName, 'Principal']
+    : ['Principal'];
+  doc.font(FONT.bold);
+  const floor = Math.min(labelSize, MIN_PRINTED_POINTS);
+  let label = 'Principal';
+  let size = labelSize;
+  for (const choice of choices) {
+    const wide = doc.fontSize(labelSize).widthOfString(choice);
+    const fitted = wide <= width ? labelSize : (labelSize * width) / wide;
+    if (fitted >= floor) {
+      label = choice;
+      size = fitted;
+      break;
+    }
+  }
+  box(doc, label, x, lineY + mm(0.5) * u, width, {
+    font: FONT.bold,
+    size: size * 0.98,
+    color: CARD_INK,
+    align: 'center',
   });
 }
 
@@ -607,6 +672,7 @@ function drawClassic(doc: PDFKit.PDFDocument, data: CardData): void {
 
   const headerHeight = portrait ? height * 0.15 : height * 0.25;
   const footerHeight = mm(4.6) * u;
+  const signRoom = school.signature ? signatureHeight(u) : 0;
   const bodyBottom = height - footerHeight;
 
   doc.rect(0, 0, width, height).fill(WHITE);
@@ -645,16 +711,47 @@ function drawClassic(doc: PDFKit.PDFDocument, data: CardData): void {
     }
 
     const gridWidth = width - pad * 3;
-    fittedFieldGrid(doc, classicFields(student), pad * 1.5, y, gridWidth, bodyBottom - pad * 0.4, grid);
+    fittedFieldGrid(
+      doc,
+      classicFields(student),
+      pad * 1.5,
+      y,
+      gridWidth,
+      bodyBottom - signRoom - pad * 0.4,
+      grid,
+    );
+    if (signRoom > 0) {
+      const signWidth = Math.min(width * 0.5, mm(30) * u);
+      signatureBlock(
+        doc,
+        school,
+        width - pad - signWidth,
+        bodyBottom - signRoom,
+        signWidth,
+        signRoom - mm(0.6) * u,
+      );
+    }
     return;
   }
 
   // Landscape: the photograph down the left, everything else beside it.
-  const photoHeight = bodyBottom - headerHeight - pad * 1.8;
+  // The signature goes under the photograph, which gives up the room, so the
+  // details keep the whole height beside it.
+  const photoHeight = bodyBottom - headerHeight - pad * 1.8 - signRoom;
   const photoWidth = photoHeight / 1.2;
   const photoX = pad + mm(0.5) * u;
   const photoY = headerHeight + pad * 0.9;
   roundedPhoto(doc, data, photoX, photoY, photoWidth, photoHeight);
+  if (signRoom > 0) {
+    signatureBlock(
+      doc,
+      school,
+      photoX - pad * 0.4,
+      photoY + photoHeight + mm(1) * u,
+      photoWidth + pad * 0.8,
+      signRoom - mm(1) * u,
+    );
+  }
 
   const textX = photoX + photoWidth + pad * 1.3;
   const textWidth = width - textX - pad;
@@ -736,8 +833,20 @@ function drawBanner(doc: PDFKit.PDFDocument, data: CardData): void {
   }
 
   const name = school.name.toUpperCase();
+  const signRoom = school.signature ? signatureHeight(u) : 0;
 
   if (height > width) {
+    if (signRoom > 0) {
+      const signWidth = Math.min(width * 0.5, mm(30) * u);
+      signatureBlock(
+        doc,
+        school,
+        width - pad - signWidth,
+        height - footHeight - signRoom,
+        signWidth,
+        signRoom - mm(0.6) * u,
+      );
+    }
     // Header across the top, photograph centred beneath it, details below.
     const headerHeight = height * 0.2;
     const cut = mm(3) * u;
@@ -767,7 +876,7 @@ function drawBanner(doc: PDFKit.PDFDocument, data: CardData): void {
       pad * 1.3,
       cy + radius + mm(4) * u,
       width - pad * 2.6,
-      height - footHeight - pad * 0.5,
+      height - footHeight - pad * 0.5 - signRoom,
       { size: 5.6 * u, labelColor: brand, gap: mm(0.9) * u, uppercase: true },
     );
     return;
@@ -797,8 +906,19 @@ function drawBanner(doc: PDFKit.PDFDocument, data: CardData): void {
     { max: headerHeight * 0.42, min: 5 * u, color: onBrand, align: hasLogo ? 'left' : 'center' },
   );
 
-  const radius = photoColumn / 2 - pad * 0.9;
-  roundPhoto(doc, data, photoColumn / 2, (height - footHeight) / 2, radius);
+  const photoRoom = height - footHeight - signRoom;
+  const radius = Math.min(photoColumn / 2 - pad * 0.9, photoRoom / 2 - pad * 0.5);
+  roundPhoto(doc, data, photoColumn / 2, photoRoom / 2, radius);
+  if (signRoom > 0) {
+    signatureBlock(
+      doc,
+      school,
+      pad * 0.5,
+      photoRoom,
+      photoColumn - pad,
+      signRoom - mm(0.6) * u,
+    );
+  }
 
   fittedColonRows(
     doc,
@@ -871,6 +991,9 @@ function drawFront(doc: PDFKit.PDFDocument, data: CardData): void {
   const bottom = height - footHeight;
   const tagHeight = mm(6) * u;
   const tagY = bottom - tagHeight - mm(2.5) * u;
+  // A printed signature needs room above the line; without one the line is
+  // left for a pen or a stamp, as before.
+  const rowsBottom = tagY - (school.signature ? mm(5) * u : 0);
 
   if (portrait) {
     const photoWidth = width * 0.36;
@@ -887,7 +1010,7 @@ function drawFront(doc: PDFKit.PDFDocument, data: CardData): void {
       lines: 2,
     });
 
-    fittedColonRows(doc, rows, pad * 2, nameY + used + mm(2.5) * u, width - pad * 4, tagY - mm(1) * u, {
+    fittedColonRows(doc, rows, pad * 2, nameY + used + mm(2.5) * u, width - pad * 4, rowsBottom - mm(1) * u, {
       size: 6.5 * u,
       labelColor: brand,
       gap: mm(1) * u,
@@ -908,16 +1031,15 @@ function drawFront(doc: PDFKit.PDFDocument, data: CardData): void {
       lines: 2,
     });
 
-    fittedColonRows(doc, rows, textX, photoY + used + mm(2) * u, textWidth, tagY, {
+    fittedColonRows(doc, rows, textX, photoY + used + mm(2) * u, textWidth, rowsBottom, {
       size: 6.5 * u,
       labelColor: brand,
       gap: mm(0.9) * u,
     });
   }
 
-  // Class in a white tag bottom-left, and a line for the office's signature or
-  // stamp bottom-right. Left blank rather than printed: a signature that comes
-  // out of the same printer as the card vouches for nothing.
+  // Class in a white tag bottom-left; bottom-right, the principal's signature
+  // when the school prints it, or a line for a pen or a stamp.
   const tagWidth = width * 0.46;
   const classroom = (student.classroom ?? '').toUpperCase();
   doc.rect(0, tagY, tagWidth, tagHeight).fill(WHITE);
@@ -929,21 +1051,26 @@ function drawFront(doc: PDFKit.PDFDocument, data: CardData): void {
 
   const signX = tagWidth + mm(4) * u;
   const signWidth = width - signX - pad;
-  const signY = tagY + tagHeight * 0.55;
-  doc
-    .save()
-    .moveTo(signX, signY)
-    .lineTo(signX + signWidth, signY)
-    .lineWidth(0.6)
-    .strokeColor(CARD_MUTED)
-    .stroke()
-    .restore();
-  box(doc, 'Authorised signature', signX, signY + mm(0.8) * u, signWidth, {
-    font: FONT.bold,
-    size: 5 * u,
-    color: CARD_INK,
-    align: 'center',
-  });
+  if (school.signature) {
+    const blockTop = rowsBottom;
+    signatureBlock(doc, school, signX, blockTop, signWidth, tagY + tagHeight - blockTop);
+  } else {
+    const signY = tagY + tagHeight * 0.55;
+    doc
+      .save()
+      .moveTo(signX, signY)
+      .lineTo(signX + signWidth, signY)
+      .lineWidth(0.6)
+      .strokeColor(CARD_MUTED)
+      .stroke()
+      .restore();
+    box(doc, 'Authorised signature', signX, signY + mm(0.8) * u, signWidth, {
+      font: FONT.bold,
+      size: 5 * u,
+      color: CARD_INK,
+      align: 'center',
+    });
+  }
 }
 
 function drawBack(doc: PDFKit.PDFDocument, data: CardData): void {

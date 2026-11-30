@@ -270,6 +270,16 @@ export function IdCardForm({ school }: { school: SchoolProfile }) {
           hint="Useful in an emergency."
           defaultChecked={school.idCardShowBloodGroup}
         />
+        <Toggle
+          name="idCardShowSignature"
+          label="Principal’s signature"
+          hint={
+            school.principalSignatureUrl
+              ? 'The signature uploaded on this page, with the principal’s name under it.'
+              : 'Upload the signature on this page first — until then the card keeps a blank line to sign.'
+          }
+          defaultChecked={school.idCardShowSignature}
+        />
       </fieldset>
 
       <SubmitButton pendingLabel="Saving…">Save card settings</SubmitButton>

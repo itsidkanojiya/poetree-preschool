@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:poetree_school/core/api/api_client.dart';
 import 'package:poetree_school/core/api/api_service.dart';
+import 'package:poetree_school/core/widgets/authed_image.dart';
 import 'package:poetree_school/features/parent/id_card_view.dart';
 
 /// The ID card in the app: the child's photograph and the school's logo are
@@ -144,5 +145,61 @@ void main() {
         expect(tester.takeException(), isNull);
       },
     );
+
+    testWidgets('$layout shows the principal’s signature when printed', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(420, 1600));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final api = _Api({
+        'layout': layout,
+        'signatureUrl': '/api/v1/files/sign1',
+        'principalName': 'Mrs Rao',
+      });
+      Get.put<ApiService>(
+        ApiService()
+          ..client = ApiClient(
+            _NoTokens(),
+            dio: Dio()..httpClientAdapter = api,
+          ),
+      );
+      Get.put(IdCardController(studentId: 's1', childName: 'Aarav'));
+
+      await tester.pumpWidget(const GetMaterialApp(home: IdCardView()));
+      for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+
+      // The image is cached by path once fetched, so look for the widget.
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is AuthedImage && w.path == '/files/sign1',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Mrs Rao, Principal'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
   }
+
+  testWidgets('no signature printed: no signature asked for', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(420, 1600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final api = _Api({'layout': 'CLASSIC'});
+    Get.put<ApiService>(
+      ApiService()
+        ..client = ApiClient(_NoTokens(), dio: Dio()..httpClientAdapter = api),
+    );
+    Get.put(IdCardController(studentId: 's1', childName: 'Aarav'));
+
+    await tester.pumpWidget(const GetMaterialApp(home: IdCardView()));
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+
+    expect(api.asked.where((path) => path.contains('sign')), isEmpty);
+    expect(find.textContaining('Principal'), findsNothing);
+  });
 }

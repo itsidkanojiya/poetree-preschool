@@ -49,7 +49,7 @@ export default async function SchoolSettingsPage() {
 
           <Card
             title="Principal’s signature"
-            description="Printed on report cards and certificates, above the principal’s name."
+            description="Printed on report cards, certificates and ID cards, above the principal’s name."
           >
             <SignatureForm
               action={uploadPrincipalSignatureAction}

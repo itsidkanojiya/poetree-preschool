@@ -92,6 +92,8 @@ class _Card {
     required this.guardianName,
     required this.guardianPhone,
     required this.address,
+    required this.signature,
+    required this.principalName,
   });
 
   factory _Card.from(Map<String, dynamic> data) {
@@ -132,6 +134,9 @@ class _Card {
       guardianName: text('guardianName'),
       guardianPhone: text('guardianPhone'),
       address: text('address'),
+      // Null unless the school prints the principal's signature on cards.
+      signature: file('signatureUrl'),
+      principalName: text('principalName'),
     );
   }
 
@@ -154,6 +159,10 @@ class _Card {
   final String? guardianName;
   final String? guardianPhone;
   final String? address;
+
+  /// The principal's signature, as printed on the card.
+  final String? signature;
+  final String? principalName;
 
   /// White or near-black, whichever contrasts more with the school's colour —
   /// the same rule as the printed card, so a saffron gets dark text.
@@ -370,6 +379,52 @@ class _ColonRows extends StatelessWidget {
   }
 }
 
+/// The principal's signature over a line, and who signed under it — the
+/// block the printed card carries. Without a signature, the blank line the
+/// front of a two-sided card leaves for a pen.
+class _Signature extends StatelessWidget {
+  const _Signature({required this.card, this.blankLabel});
+
+  final _Card card;
+
+  /// Shown under an empty line when there is no signature; nothing otherwise.
+  final String? blankLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final signature = card.signature;
+    if (signature == null && blankLabel == null) return const SizedBox.shrink();
+    final name = card.principalName;
+    return SizedBox(
+      width: 140,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (signature != null)
+            SizedBox(
+              height: 40,
+              child: AuthedImage(path: signature, fit: BoxFit.contain),
+            ),
+          Container(height: 1, color: const Color(0xFF6B7280)),
+          const SizedBox(height: 3),
+          Text(
+            signature == null
+                ? blankLabel!
+                : name != null && name.isNotEmpty
+                ? '$name, Principal'
+                : 'Principal',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              fontWeight: FontWeight.w700,
+              color: const Color(0xFF1A1D29),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 // -----------------------------------------------------------------------------
 // Classic
 // -----------------------------------------------------------------------------
@@ -492,6 +547,11 @@ class _ClassicCard extends StatelessWidget {
                           ],
                         ],
                       ),
+                    ),
+                  if (card.signature != null)
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: _Signature(card: card),
                     ),
                 ],
               ),
@@ -709,6 +769,14 @@ class _BannerCard extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(22, 18, 22, 12),
             child: _ColonRows(rows: rows, colour: card.brand, upper: true),
           ),
+          if (card.signature != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(22, 0, 22, 12),
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: _Signature(card: card),
+              ),
+            ),
           if (contact.isNotEmpty)
             Container(
               width: double.infinity,
@@ -885,22 +953,9 @@ class _FrontCard extends StatelessWidget {
               const Spacer(),
               Padding(
                 padding: const EdgeInsets.fromLTRB(0, 0, 16, 8),
-                child: Column(
-                  children: [
-                    Container(
-                      width: 110,
-                      height: 1,
-                      color: const Color(0xFF6B7280),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      'Authorised signature',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: const Color(0xFF1A1D29),
-                      ),
-                    ),
-                  ],
+                child: _Signature(
+                  card: card,
+                  blankLabel: 'Authorised signature',
                 ),
               ),
             ],

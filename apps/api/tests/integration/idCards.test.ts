@@ -330,6 +330,84 @@ describe.skipIf(!dbUp)('student ID cards', () => {
     expect(hidden.body.bloodGroup).toBeNull();
   });
 
+  it('prints the principal’s signature on every type, and shows it in the app', async () => {
+    const png = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+      'base64',
+    );
+    const upload = async () =>
+      (
+        await api
+          .post(`${BASE}/files`)
+          .set(auth(admin))
+          .attach('file', png, { filename: 'mark.png', contentType: 'image/png' })
+          .expect(201)
+      ).body.id as string;
+    await api
+      .put(`${BASE}/school/principal-signature`)
+      .set(auth(admin))
+      .send({ fileId: await upload() })
+      .expect(200);
+    await api
+      .put(`${BASE}/school/logo`)
+      .set(auth(admin))
+      .send({ fileId: await upload() })
+      .expect(200);
+    await api
+      .patch(`${BASE}/school/profile`)
+      .set(auth(admin))
+      .send({ principalName: 'Mrs Rao' })
+      .expect(200);
+
+    const profile = await api.get(`${BASE}/school/profile`).set(auth(admin)).expect(200);
+    expect(profile.body.idCardShowSignature).toBe(true);
+
+    // Every type still prints with a signature to place.
+    for (const layout of ['CLASSIC', 'BANNER', 'FRONT_BACK'] as const) {
+      for (const orientation of ['HORIZONTAL', 'VERTICAL'] as const) {
+        await prismaUnscoped.school.update({
+          where: { id: school.id },
+          data: { idCardLayout: layout, idCardOrientation: orientation },
+        });
+        const card = await api.get(`${BASE}/students/${school.studentId}/id-card`).set(auth(admin));
+        expect(card.status, `${layout} ${orientation}`).toBe(200);
+      }
+    }
+    await prismaUnscoped.school.update({
+      where: { id: school.id },
+      data: { idCardLayout: 'CLASSIC', idCardOrientation: 'HORIZONTAL' },
+    });
+
+    // The app gets it, and the parent can open it — and the logo too.
+    const parent = await login(school.parentPhone);
+    const shown = await api
+      .get(`${BASE}/me/children/${school.studentId}/id-card`)
+      .set(auth(parent))
+      .expect(200);
+    expect(shown.body.signatureUrl).toMatch(/^\/api\/v1\/files\//);
+    expect(shown.body.principalName).toBe('Mrs Rao');
+    await api.get(shown.body.signatureUrl.replace('/api/v1', BASE)).set(auth(parent)).expect(200);
+    await api.get(shown.body.schoolLogoUrl.replace('/api/v1', BASE)).set(auth(parent)).expect(200);
+
+    // Unticked: gone from the card and the app, and closed to the parent.
+    await api
+      .patch(`${BASE}/school/profile`)
+      .set(auth(admin))
+      .send({ idCardShowSignature: false })
+      .expect(200);
+    const off = await api
+      .get(`${BASE}/me/children/${school.studentId}/id-card`)
+      .set(auth(parent))
+      .expect(200);
+    expect(off.body.signatureUrl).toBeNull();
+    await api.get(shown.body.signatureUrl.replace('/api/v1', BASE)).set(auth(parent)).expect(404);
+    await api
+      .patch(`${BASE}/school/profile`)
+      .set(auth(admin))
+      .send({ idCardShowSignature: true })
+      .expect(200);
+  });
+
   it('will not give a parent another family’s child', async () => {
     const parent = await login(school.parentPhone);
 

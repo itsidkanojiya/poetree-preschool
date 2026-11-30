@@ -47,8 +47,9 @@ async function load(studentId: string): Promise<{
   layout: IdCardLayout;
   fileKey: string;
   logoFileId: string | null;
+  signatureFileId: string | null;
   photoFileId: string | null;
-  school: Omit<CardData['school'], 'logo'>;
+  school: Omit<CardData['school'], 'logo' | 'signature'>;
   student: Omit<CardData['student'], 'photo'>;
 }> {
   await assertCanReadStudent(studentId);
@@ -73,6 +74,9 @@ async function load(studentId: string): Promise<{
       idCardOrientation: true,
       idCardShowAdmissionNo: true,
       idCardShowGrNo: true,
+      idCardShowSignature: true,
+      principalName: true,
+      principalSignatureFileId: true,
     },
   });
 
@@ -125,6 +129,7 @@ async function load(studentId: string): Promise<{
     /** For the file's name, whether or not the card prints it. */
     fileKey: student.admissionNo,
     logoFileId: school.logoFileId,
+    signatureFileId: school.idCardShowSignature ? school.principalSignatureFileId : null,
     photoFileId: student.photoFileId,
     school: {
       name: school.name,
@@ -134,6 +139,7 @@ async function load(studentId: string): Promise<{
           .join(', ') || null,
       phone: school.phone,
       primaryColor: school.primaryColor ?? '#16307C',
+      principalName: school.principalName,
     },
     student: {
       name: studentName(student),
@@ -161,9 +167,10 @@ async function gather(studentId: string): Promise<{
 }> {
   const loaded = await load(studentId);
 
-  const [logo, photo] = await Promise.all([
+  const [logo, photo, signature] = await Promise.all([
     imageBytes(loaded.logoFileId),
     imageBytes(loaded.photoFileId),
+    imageBytes(loaded.signatureFileId),
   ]);
 
   return {
@@ -172,7 +179,7 @@ async function gather(studentId: string): Promise<{
     layout: loaded.layout,
     fileKey: loaded.fileKey,
     card: {
-      school: { ...loaded.school, logo },
+      school: { ...loaded.school, logo, signature },
       student: { ...loaded.student, photo },
     },
   };
@@ -288,6 +295,9 @@ export async function studentIdCardData(studentId: string): Promise<{
   orientation: IdCardOrientation;
   schoolName: string;
   schoolLogoUrl: string | null;
+  /** The principal's signature, when the school prints it on cards. */
+  signatureUrl: string | null;
+  principalName: string | null;
   schoolAddress: string | null;
   schoolPhone: string | null;
   primaryColor: string;
@@ -305,13 +315,16 @@ export async function studentIdCardData(studentId: string): Promise<{
 }> {
   // The switches are already applied by load(), so the phone cannot say more
   // than the card in the child's pocket.
-  const { layout, orientation, logoFileId, photoFileId, school, student } = await load(studentId);
+  const { layout, orientation, logoFileId, signatureFileId, photoFileId, school, student } =
+    await load(studentId);
 
   return {
     layout,
     orientation,
     schoolName: school.name,
     schoolLogoUrl: logoFileId ? `/api/v1/files/${logoFileId}` : null,
+    signatureUrl: signatureFileId ? `/api/v1/files/${signatureFileId}` : null,
+    principalName: signatureFileId ? school.principalName : null,
     schoolAddress: school.addressLine,
     schoolPhone: school.phone,
     primaryColor: school.primaryColor,

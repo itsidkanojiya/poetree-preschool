@@ -115,6 +115,7 @@ export const updateSchoolProfileSchema = z.object({
   idCardOrientation: z.enum(ID_CARD_ORIENTATIONS).optional(),
   idCardShowAdmissionNo: z.boolean().optional(),
   idCardShowGrNo: z.boolean().optional(),
+  idCardShowSignature: z.boolean().optional(),
   admissionNoMode: z.enum(ADMISSION_NO_MODES).optional(),
   birthdayWishesEnabled: z.boolean().optional(),
 });
@@ -148,6 +149,8 @@ export interface SchoolProfile {
   idCardOrientation: IdCardOrientation;
   idCardShowAdmissionNo: boolean;
   idCardShowGrNo: boolean;
+  /** The principal's uploaded signature, on the card and in the app. */
+  idCardShowSignature: boolean;
   admissionNoMode: AdmissionNoMode;
   /** A message to a child's parents on their birthday. */
   birthdayWishesEnabled: boolean;

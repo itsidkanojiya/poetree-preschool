@@ -487,6 +487,9 @@ model School {
   /// always appear; the switches above for those are no longer read.
   idCardShowAdmissionNo Boolean           @default(true)
   idCardShowGrNo        Boolean           @default(false)
+  /// The principal's uploaded signature, printed on the card and shown in
+  /// the app. Untick for schools that sign or stamp cards by hand.
+  idCardShowSignature   Boolean           @default(true)
 
   admissionNoMode AdmissionNoMode @default(AUTO)
 

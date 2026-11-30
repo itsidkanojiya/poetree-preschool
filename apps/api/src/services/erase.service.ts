@@ -5,6 +5,7 @@ import { studentName } from '../lib/names.js';
 import { storage } from '../lib/storage.js';
 import { writeAuditLog } from './audit.service.js';
 import { settleInvoice } from './fee.service.js';
+import { removeParentsLeftWithoutChildren } from './parent.service.js';
 
 /**
  * Permanent deletes, one per thing the office or the publisher can erase.
@@ -59,6 +60,8 @@ export async function eraseStudent(
       lastName: true,
       photoFileId: true,
       documents: { select: { fileId: true } },
+      // Read before the links go with the child.
+      guardians: { select: { parentProfileId: true } },
     },
   });
   if (!student) throw ApiError.notFound('Student not found');
@@ -84,6 +87,11 @@ export async function eraseStudent(
     actorUserId,
     metadata: { admissionNo: student.admissionNo },
   });
+  // A parent left with no child here goes with this one.
+  await removeParentsLeftWithoutChildren(
+    student.guardians.map((link) => link.parentProfileId),
+    actorUserId,
+  );
   return { name };
 }
 

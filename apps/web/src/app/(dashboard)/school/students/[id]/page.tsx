@@ -125,14 +125,30 @@ function Detail({ label, value, wide }: { label: string; value: ReactNode; wide?
 }
 
 /** What deleting a child takes, said before it happens. */
-function eraseBody(name: string) {
+/**
+ * What happens to the parents: one with no other child here is deleted with
+ * this child — name, phone, email and password — and can no longer sign in.
+ */
+function parentsOutcome(guardians: Array<{ name: string; otherChildren: number }>): string {
+  const going = guardians.filter((g) => g.otherChildren === 0).map((g) => g.name);
+  if (guardians.length === 0) return 'They have no parent at the school any more.';
+  if (going.length === 0) return 'Their parents’ accounts stay — each has another child here.';
+  const one = going.length === 1;
+  return (
+    `${going.join(' and ')} ${one ? 'has' : 'have'} no other child here, so ` +
+    `${one ? 'their account is' : 'their accounts are'} deleted too and can no longer sign in to the app.`
+  );
+}
+
+function eraseBody(name: string, parents: string) {
   return (
     <>
       <p>
         {name} is erased from the school, with every record: attendance, fees and payments, report
         cards, progress, certificates and documents.
       </p>
-      <p>Their parents’ accounts stay. To keep the records and only hide the child, use Remove.</p>
+      <p>{parents}</p>
+      <p>To keep the records and only hide the child, use Remove.</p>
     </>
   );
 }
@@ -207,7 +223,7 @@ export default async function StudentDetailPage({
                 action={eraseStudentAction.bind(null, student.id)}
                 label="Delete permanently"
                 title={`Delete ${student.fullName} permanently?`}
-                body={eraseBody(student.fullName)}
+                body={eraseBody(student.fullName, parentsOutcome(student.guardians))}
                 confirmText={student.admissionNo}
               />
             </span>
@@ -306,7 +322,13 @@ export default async function StudentDetailPage({
               action={removeStudentAction.bind(null, student.id)}
               label="Remove"
               title={`Remove ${student.fullName}?`}
-              body="Withdrawn from their class and hidden from lists and the parent app. Attendance, fees and report cards are kept. Their parents' accounts are not touched. You can restore them."
+              body={
+                'Withdrawn from their class and hidden from lists and the parent app. Attendance, fees and report cards are kept. ' +
+                parentsOutcome(student.guardians) +
+                (student.guardians.some((g) => g.otherChildren === 0)
+                  ? ' A child left with no parent here cannot be restored.'
+                  : ' You can restore them.')
+              }
               confirmLabel="Remove child"
               className="inline-flex items-center gap-2 rounded-xl bg-white px-3.5 py-2 text-sm font-medium text-rose-700 ring-1 ring-inset ring-rose-200 transition-colors hover:bg-rose-50"
             />
@@ -314,7 +336,7 @@ export default async function StudentDetailPage({
               action={eraseStudentAction.bind(null, student.id)}
               label="Delete permanently"
               title={`Delete ${student.fullName} permanently?`}
-              body={eraseBody(student.fullName)}
+              body={eraseBody(student.fullName, parentsOutcome(student.guardians))}
               confirmText={student.admissionNo}
               className="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-3.5 py-2 text-sm font-medium text-white transition-colors hover:bg-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-600 focus-visible:ring-offset-2"
             />

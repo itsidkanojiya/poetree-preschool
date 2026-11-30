@@ -18,7 +18,12 @@ import { assertCanReadStudent } from './scope.service.js';
 import { getPlanLimits } from './plan.service.js';
 import { studentName } from '../lib/names.js';
 import { hashPassword } from '../lib/password.js';
-import { assertNoAccount, auditParentCreated, createParentRecords } from './parent.service.js';
+import {
+  assertNoAccount,
+  auditParentCreated,
+  createParentRecords,
+  removeParentsLeftWithoutChildren,
+} from './parent.service.js';
 import { issueAdmissionNo, peekDocumentNumber } from './sequence.service.js';
 
 /**
@@ -46,14 +51,21 @@ const studentInclude = {
     select: { reviewedAt: true, reviewedBy: { select: { name: true } } },
   },
   // Only parents the school has not removed: a removed parent's link is kept,
-  // inert, for restoring them, but they are nobody's guardian meanwhile.
+  // inert, for restoring them, but they are nobody's guardian meanwhile. A
+  // deleted parent is nobody's guardian at all.
   guardians: {
-    where: { parentProfile: { removedAt: null } },
+    where: { parentProfile: { removedAt: null, user: { deletedAt: null } } },
     // The main contact first, then in the order they were linked.
     orderBy: [{ isPrimary: 'desc' as const }, { createdAt: 'asc' as const }],
     include: {
       parentProfile: {
-        select: { id: true, userId: true, user: { select: { name: true, phone: true } } },
+        select: {
+          id: true,
+          userId: true,
+          user: { select: { name: true, phone: true } },
+          // Their children on the roll, this one included while it is.
+          _count: { select: { children: { where: { student: { deletedAt: null } } } } },
+        },
       },
     },
   },
@@ -97,6 +109,7 @@ function toSummary(student: StudentRow): StudentSummary {
       phone: link.parentProfile.user.phone,
       relation: link.relation,
       isPrimary: link.isPrimary,
+      otherChildren: link.parentProfile._count.children - (student.deletedAt ? 0 : 1),
     })),
     addressLine1: student.addressLine1,
     addressLine2: student.addressLine2,
@@ -990,7 +1003,14 @@ export async function removeStudent(
 
   const student = await prisma.student.findFirst({
     where: { id: studentId },
-    select: { id: true, admissionNo: true, firstName: true, lastName: true, status: true },
+    select: {
+      id: true,
+      admissionNo: true,
+      firstName: true,
+      lastName: true,
+      status: true,
+      guardians: { select: { parentProfileId: true } },
+    },
   });
   if (!student) throw ApiError.notFound('Student not found');
 
@@ -1015,6 +1035,12 @@ export async function removeStudent(
     before: { status: student.status },
     metadata: { admissionNo: student.admissionNo, name: student.firstName },
   });
+
+  // A parent left with no child here goes with this one.
+  await removeParentsLeftWithoutChildren(
+    student.guardians.map((link) => link.parentProfileId),
+    actorUserId,
+  );
 
   return getStudent(studentId);
 }

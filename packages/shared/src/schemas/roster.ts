@@ -402,6 +402,11 @@ export interface StudentSummary {
     phone: string | null;
     relation: (typeof GUARDIAN_RELATIONS)[number];
     isPrimary: boolean;
+    /**
+     * The parent's other children on the roll here. At 0, removing or deleting
+     * this child deletes the parent too.
+     */
+    otherChildren: number;
   }>;
   addressLine1: string | null;
   addressLine2: string | null;

@@ -350,6 +350,18 @@ describe.skipIf(!dbUp)('roles, removal and families', () => {
 
   describe('removing a student', () => {
     it('hides the child everywhere, keeps their history, and can be undone', async () => {
+      // A brother on the roll, so the parent stays when this child goes.
+      const sibling = await api
+        .post(`${BASE}/students`)
+        .set(auth(otherAdmin))
+        .send({
+          firstName: 'Dev',
+          lastName: 'Sibling',
+          dateOfBirth: '2022-02-02',
+          gender: 'MALE',
+          guardians: [{ parentProfileId: other.parentProfileId, isPrimary: true }],
+        });
+      expect(sibling.status).toBe(201);
       const enrolments = await prismaUnscoped.studentEnrolment.count({
         where: { studentId: other.studentId },
       });
@@ -369,7 +381,8 @@ describe.skipIf(!dbUp)('roles, removal and families', () => {
       const roll = await api.get(`${BASE}/students`).set(auth(otherAdmin));
       expect(roll.body.items.map((s: { id: string }) => s.id)).not.toContain(other.studentId);
       const parent = await login(other.parentPhone);
-      expect((await api.get(`${BASE}/me/children`).set(auth(parent))).body).toHaveLength(0);
+      const mine = (await api.get(`${BASE}/me/children`).set(auth(parent))).body;
+      expect(mine.map((c: { id: string }) => c.id)).toEqual([sibling.body.id]);
 
       const listed = await api
         .get(`${BASE}/students`)

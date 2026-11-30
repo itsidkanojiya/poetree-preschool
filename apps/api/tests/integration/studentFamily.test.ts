@@ -222,6 +222,18 @@ describe.skipIf(!dbUp)("a child's family", () => {
 
   it('restores a child removed on their own while their parent is still here', async () => {
     const child = await family('+919830001701');
+    // A parent stays only with another child here; an only child takes them along.
+    const sibling = await api
+      .post(`${BASE}/students`)
+      .set(auth(admin))
+      .send({
+        firstName: 'Tara',
+        lastName: 'Rao',
+        dateOfBirth: '2022-02-02',
+        gender: 'FEMALE',
+        guardians: [{ parentProfileId: child.guardians[0]!.parentProfileId, isPrimary: true }],
+      });
+    expect(sibling.status).toBe(201);
 
     await api.delete(`${BASE}/students/${child.id}`).set(auth(admin));
     const back = await api.post(`${BASE}/students/${child.id}/restore`).set(auth(admin));

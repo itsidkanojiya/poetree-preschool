@@ -542,3 +542,26 @@ export async function removeParent(
 
   return { name: user.name, keptAsOtherRole: stillTeacher, childrenRemoved };
 }
+
+/**
+ * After the office removes or deletes a child: each of these parents who has
+ * no child left at the school goes too, for good, as removing them from
+ * Parents does — otherwise they sign in to an app with nobody in it. A parent
+ * who also teaches here keeps their teacher account.
+ */
+export async function removeParentsLeftWithoutChildren(
+  parentProfileIds: string[],
+  actorUserId: string,
+): Promise<void> {
+  if (parentProfileIds.length === 0) return;
+  const alone = await prisma.parentProfile.findMany({
+    where: {
+      id: { in: parentProfileIds },
+      removedAt: null,
+      user: { deletedAt: null },
+      children: { none: { student: { deletedAt: null } } },
+    },
+    select: { userId: true },
+  });
+  for (const parent of alone) await removeParent(parent.userId, actorUserId);
+}

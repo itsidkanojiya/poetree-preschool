@@ -140,6 +140,8 @@ const SCHOOL_ADMIN: Permission[] = [
   // The office sets and corrects homework for any class of its school.
   'homework:manage',
   'homework:review',
+  // And posts to any class's stream.
+  'classroom_post:manage',
   'timetable:read',
   'timetable:manage',
   'notice:read',

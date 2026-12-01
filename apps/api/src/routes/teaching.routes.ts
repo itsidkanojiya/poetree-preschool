@@ -163,6 +163,17 @@ classroomPostRouter.post(
   }),
 );
 
+/** A post made by mistake, taken off the stream. */
+classroomPostRouter.delete(
+  '/:id',
+  requirePermission('classroom_post:manage'),
+  validate({ params: idParamSchema }),
+  asyncHandler(async (req, res) => {
+    await homework.deleteClassroomPost(id(req), req.auth!.userId);
+    res.status(204).end();
+  }),
+);
+
 /* -------------------------------------------------------------------------- */
 /* Notices                                                                    */
 /* -------------------------------------------------------------------------- */

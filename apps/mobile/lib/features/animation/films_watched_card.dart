@@ -5,9 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../core/api/api_service.dart';
-import '../../core/routes/app_pages.dart';
 import '../../core/theme/play_palette.dart';
 import '../books/books_controllers.dart';
+import '../parent/children_controller.dart';
 import 'film_widgets.dart';
 
 /// How many films a child has watched, subject by subject.
@@ -181,16 +181,10 @@ class _FilmsWatchedCardState extends State<FilmsWatchedCard> {
             Align(
               alignment: Alignment.centerRight,
               child: TextButton.icon(
-                onPressed: () async {
-                  await Get.toNamed<void>(
-                    AppRoutes.filmSubjects,
-                    arguments: {
-                      'studentId': widget.studentId,
-                      'childName': widget.childName,
-                    },
-                  );
-                  if (mounted) unawaited(_load());
-                },
+                // The videos are in each subject's chapters now, so this
+                // opens Subjects.
+                onPressed: () => Get.find<ChildrenController>().tab.value =
+                    ChildrenController.learningTab,
                 style: TextButton.styleFrom(foregroundColor: Colors.white),
                 icon: const Icon(Icons.play_circle_fill_rounded),
                 label: const Text('Watch videos'),

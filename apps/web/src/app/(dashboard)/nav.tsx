@@ -140,6 +140,7 @@ const SCHOOL_NAV: NavGroup[] = [
       { href: '/school/id-cards', label: 'ID cards', icon: <IconIdCard size={18} /> },
       { href: '/school/timetable', label: 'Timetable', icon: <IconCalendar size={18} /> },
       { href: '/school/homework', label: 'Homework', icon: <IconPlan size={18} /> },
+      { href: '/school/stream', label: 'Class stream', icon: <IconInbox size={18} /> },
       // Term report cards: set up here, filled in by class teachers, sent from here.
       { href: '/school/results', label: 'Results', icon: <IconReport size={18} /> },
       { href: '/school/progress', label: 'Progress', icon: <IconStar size={18} /> },

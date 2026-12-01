@@ -30,8 +30,9 @@ export function NewPostForm({
 
   if (classrooms.length === 0) {
     return (
-      <Notice tone="info" title="No classes assigned">
-        Ask the school office to assign you as a class teacher.
+      <Notice tone="info" title="No classes yet">
+        A post goes to a class. A teacher needs to be assigned to one by the school office; the
+        office needs a class in this year.
       </Notice>
     );
   }

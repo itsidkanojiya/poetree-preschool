@@ -129,15 +129,8 @@ class KidHome extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  ArtBanner(
-                    AppBanners.animation2d3d,
-                    semanticLabel: '2D and 3D Animation — watch the stories',
-                    onTap: () => Get.toNamed<void>(
-                      AppRoutes.filmSubjects,
-                      arguments: args,
-                    ),
-                  ),
-                  const SizedBox(height: 20),
+                  // No separate 2D & 3D banner: a chapter's video is in its
+                  // subject, with its pages and activities, under Subjects.
                   const _SectionTitle('Explore'),
                   const SizedBox(height: 10),
                   GridView.count(

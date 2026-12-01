@@ -755,6 +755,13 @@ export async function createClassroomPost(
   const schoolId = requireSchoolId();
   await assertTeacherOwnsClassroom(input.classroomId);
 
+  // The office may post to any class — of its own school.
+  const classroom = await prisma.classroom.findFirst({
+    where: { id: input.classroomId },
+    select: { id: true },
+  });
+  if (!classroom) throw ApiError.notFound('Classroom not found');
+
   const postId = await prisma.$transaction(async (tx) => {
     const post = await tx.classroomPost.create({
       data: {
@@ -781,6 +788,30 @@ export async function createClassroomPost(
   const created = posts.find((post) => post.id === postId);
   if (!created) throw ApiError.internal('Post was created but could not be read back');
   return created;
+}
+
+/**
+ * Takes a post off the stream — one posted by mistake. Kept, hidden, as
+ * removed homework is, so the audit trail can still say what was posted.
+ */
+export async function deleteClassroomPost(postId: string, actorUserId: string): Promise<void> {
+  const schoolId = requireSchoolId();
+  const post = await prisma.classroomPost.findFirst({
+    where: { id: postId },
+    select: { id: true, classroomId: true, title: true },
+  });
+  if (!post) throw ApiError.notFound('Post not found');
+  await assertTeacherOwnsClassroom(post.classroomId);
+
+  await prisma.classroomPost.update({ where: { id: postId }, data: { deletedAt: new Date() } });
+  await writeAuditLog({
+    action: 'CLASSROOM_POST_DELETED',
+    entity: 'ClassroomPost',
+    entityId: postId,
+    schoolId,
+    actorUserId,
+    before: { title: post.title, classroomId: post.classroomId },
+  });
 }
 
 /**

@@ -59,15 +59,12 @@ describe.skipIf(!dbUp)('class stream', () => {
   });
 
   it('lets a teacher post to their own class', async () => {
-    const response = await api
-      .post(`${BASE}/classroom-posts`)
-      .set(auth(teacherA))
-      .send({
-        classroomId: schoolA.classroomId,
-        type: 'ANNOUNCEMENT',
-        title: 'Bring a raincoat tomorrow',
-        body: 'We are going outside if it stays dry.',
-      });
+    const response = await api.post(`${BASE}/classroom-posts`).set(auth(teacherA)).send({
+      classroomId: schoolA.classroomId,
+      type: 'ANNOUNCEMENT',
+      title: 'Bring a raincoat tomorrow',
+      body: 'We are going outside if it stays dry.',
+    });
 
     expect(response.status).toBe(201);
     expect(response.body.title).toBe('Bring a raincoat tomorrow');
@@ -106,28 +103,72 @@ describe.skipIf(!dbUp)('class stream', () => {
   it('does not let a parent post to the stream', async () => {
     // Reading is not writing. Per the brief the stream is not social media —
     // no parent-authored content, and so no moderation burden.
-    const response = await api
-      .post(`${BASE}/classroom-posts`)
-      .set(auth(parentA))
-      .send({
-        classroomId: schoolA.classroomId,
-        type: 'ANNOUNCEMENT',
-        title: 'A parent post',
-      });
+    const response = await api.post(`${BASE}/classroom-posts`).set(auth(parentA)).send({
+      classroomId: schoolA.classroomId,
+      type: 'ANNOUNCEMENT',
+      title: 'A parent post',
+    });
 
     expect(response.status).toBe(403);
   });
 
   it('stops a teacher posting to a class they do not take', async () => {
-    const response = await api
-      .post(`${BASE}/classroom-posts`)
-      .set(auth(teacherA))
-      .send({
-        classroomId: otherClassroomId,
-        type: 'ANNOUNCEMENT',
-        title: 'Not my class',
-      });
+    const response = await api.post(`${BASE}/classroom-posts`).set(auth(teacherA)).send({
+      classroomId: otherClassroomId,
+      type: 'ANNOUNCEMENT',
+      title: 'Not my class',
+    });
 
     expect(response.status).toBe(404);
+  });
+
+  it('lets the school office post to any class of its school, and only its school', async () => {
+    const adminA = await login(schoolA.adminEmail);
+
+    const posted = await api
+      .post(`${BASE}/classroom-posts`)
+      .set(auth(adminA))
+      .send({ classroomId: schoolA.classroomId, title: 'School closes at noon on Friday' });
+    expect(posted.status).toBe(201);
+
+    const read = await api
+      .get(`${BASE}/classroom-posts`)
+      .query({ classroomId: schoolA.classroomId })
+      .set(auth(parentA));
+    expect(read.body.map((p: { title: string }) => p.title)).toContain(
+      'School closes at noon on Friday',
+    );
+
+    // Another school's class is not a class, to this office.
+    const foreign = await api
+      .post(`${BASE}/classroom-posts`)
+      .set(auth(adminA))
+      .send({ classroomId: schoolB.classroomId, title: 'Not ours to post in' });
+    expect(foreign.status).toBe(404);
+  });
+
+  it('takes a post down: by the office or the class’s teacher, nobody else', async () => {
+    const adminA = await login(schoolA.adminEmail);
+    const adminB = await login(schoolB.adminEmail);
+    const post = await api
+      .post(`${BASE}/classroom-posts`)
+      .set(auth(teacherA))
+      .send({ classroomId: schoolA.classroomId, title: 'Posted by mistake' });
+
+    expect(
+      (await api.delete(`${BASE}/classroom-posts/${post.body.id}`).set(auth(parentA))).status,
+    ).toBe(403);
+    expect(
+      (await api.delete(`${BASE}/classroom-posts/${post.body.id}`).set(auth(adminB))).status,
+    ).toBe(404);
+
+    const removed = await api.delete(`${BASE}/classroom-posts/${post.body.id}`).set(auth(adminA));
+    expect(removed.status).toBe(204);
+
+    const read = await api
+      .get(`${BASE}/classroom-posts`)
+      .query({ classroomId: schoolA.classroomId })
+      .set(auth(parentA));
+    expect(read.body.map((p: { title: string }) => p.title)).not.toContain('Posted by mistake');
   });
 });

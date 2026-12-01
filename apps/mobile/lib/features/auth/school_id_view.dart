@@ -11,15 +11,33 @@ import 'auth_controller.dart';
 /// the School ID the school gave the family. It is checked with the API before
 /// the sign-in screen opens — there is no way past this screen without one the
 /// API recognises — and remembered, so a phone only sees this once.
-class SchoolIdView extends GetView<AuthController> {
+class SchoolIdView extends StatefulWidget {
   const SchoolIdView({super.key});
 
   @override
+  State<SchoolIdView> createState() => _SchoolIdViewState();
+}
+
+/// Holds what is typed, and the form, for as long as the screen is open —
+/// made in `build`, they were replaced on every change of focus after a
+/// refused School ID, and the box could no longer be typed in (see the
+/// sign-in screen, which had the same fault).
+class _SchoolIdViewState extends State<SchoolIdView> {
+  final schoolId = TextEditingController(
+    text: BrandingService.current.code ?? '',
+  );
+  final formKey = GlobalKey<FormState>();
+
+  AuthController get controller => Get.find<AuthController>();
+
+  @override
+  void dispose() {
+    schoolId.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final schoolId = TextEditingController(
-      text: BrandingService.current.code ?? '',
-    );
-    final formKey = GlobalKey<FormState>();
     final theme = Theme.of(context);
 
     Future<void> submit() async {

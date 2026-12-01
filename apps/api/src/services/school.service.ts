@@ -52,7 +52,15 @@ const summarySelect = {
     take: 1,
     select: { expiresAt: true, plan: { select: { name: true } } },
   },
-  _count: { select: { users: true, students: true, teacherProfiles: true } },
+  // Who is at the school now: not a child the office removed, an account it
+  // deleted, or a teacher role it took away.
+  _count: {
+    select: {
+      users: { where: { deletedAt: null } },
+      students: { where: { deletedAt: null } },
+      teacherProfiles: { where: { removedAt: null, user: { deletedAt: null } } },
+    },
+  },
 } satisfies Prisma.SchoolSelect;
 
 type SchoolRow = Prisma.SchoolGetPayload<{ select: typeof summarySelect }>;

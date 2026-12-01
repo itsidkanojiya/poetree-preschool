@@ -474,9 +474,11 @@ export async function publishHomework(
   if (!homework) throw ApiError.notFound('Homework not found');
   await assertTeacherOwnsClassroom(homework.classroomId);
 
-  if (homework.status === 'PUBLISHED') {
-    throw ApiError.conflict('This homework is already published');
-  }
+  // Already with the class: nothing to do, and not an error. The app sets
+  // homework and then asks for it to be published; homework is published as
+  // it is set, so refusing the second call told the teacher their homework
+  // had failed when every family already had it.
+  if (homework.status === 'PUBLISHED') return getHomework(homeworkId);
 
   await prisma.$transaction(async (tx) => {
     await tx.homework.update({ where: { id: homeworkId }, data: { status: 'PUBLISHED' } });

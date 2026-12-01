@@ -8,7 +8,7 @@ import '../../core/widgets/async_view.dart';
 import '../../core/widgets/authed_image.dart';
 import '../../core/widgets/squish.dart';
 import 'film_controllers.dart';
-import 'film_player_view.dart';
+import 'film_chapter_view.dart';
 import 'film_widgets.dart';
 
 /// A subject's videos, book by book.
@@ -93,15 +93,17 @@ class FilmVideosView extends GetView<FilmVideosController> {
   }
 }
 
-/// Opens the player at one video of the subject the controller holds — 2D &
-/// 3D is the videos; a chapter's activities and pages are in Learning.
+/// Opens a video's chapter, as Subjects does: the video first — it plays by
+/// itself until it has been watched once — then the pages, then the
+/// activities.
 void openFilm(FilmVideosController videos, String chapterId) {
-  final list = videos.withFilms;
-  final index = list.indexWhere((c) => c.id == chapterId);
-  if (index < 0 || videos.studentId == null) return;
+  if (videos.chapterById(chapterId) == null || videos.studentId == null) {
+    return;
+  }
 
   Get.to<void>(
-    () => FilmPlayerView(videos: videos, playlist: list, startIndex: index),
+    () => FilmChapterView(videos: videos, chapterId: chapterId),
+    preventDuplicates: true,
   );
 }
 

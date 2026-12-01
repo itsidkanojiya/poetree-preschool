@@ -165,7 +165,12 @@ class TeacherHomeworkController extends GetxController {
         fileIds.add(uploaded['id'] as String);
       }
 
-      final created = await api.post<Map<String, dynamic>>(
+      // Published as it is set: the school's side gives every child in the
+      // class their row then. (This used to be followed by a second call to
+      // publish it, which was refused as "already published" — so the teacher
+      // was told it had failed and the list was not refreshed, though every
+      // family already had the homework.)
+      await api.post<Map<String, dynamic>>(
         '/homework',
         body: {
           'classroomId': classroomId,
@@ -175,12 +180,9 @@ class TeacherHomeworkController extends GetxController {
           'dueDate': dueDate.toIso8601String().substring(0, 10),
           'allowsSubmission': allowsSubmission,
           if (fileIds.isNotEmpty) 'fileIds': fileIds,
+          'publish': true,
         },
       );
-
-      // Publishing is what materialises a submission row per enrolled child,
-      // which is what makes "who has not done it" an indexed lookup later.
-      await api.post<dynamic>('/homework/${created['id']}/publish');
       await load();
       return null;
     } on DioException catch (e) {

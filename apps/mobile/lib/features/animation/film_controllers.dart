@@ -143,8 +143,9 @@ class FilmVideosController extends GetxController {
 
   final String? studentId;
 
-  /// Learning's list: every chapter, and its activities. Otherwise 2D & 3D's,
-  /// which is the videos alone.
+  /// Learning's list: every chapter. Otherwise 2D & 3D's: only the chapters
+  /// with a video. Either way a chapter opens onto its video, pages and
+  /// activities.
   final bool learning;
 
   /// Null asks for the videos in books filed under no subject.
@@ -246,8 +247,8 @@ class FilmVideosController extends GetxController {
     } finally {
       isLoading.value = false;
     }
-    // 2D & 3D only plays the videos; the activities are Learning's.
-    if (error.value == null && learning) await loadActivities();
+    // Both lists open a chapter onto its video, pages and activities.
+    if (error.value == null) await loadActivities();
   }
 
   /// Each book's activities for this child, sorted into its chapters.

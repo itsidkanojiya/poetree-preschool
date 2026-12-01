@@ -47,6 +47,9 @@ class _Api implements HttpClientAdapter {
   /// Signs in someone who is both a parent and a teacher.
   bool bothRoles = false;
 
+  /// Refuses the sign-in, as a wrong password is refused.
+  bool wrongPassword = false;
+
   ResponseBody _json(Object body, int status) => ResponseBody.fromString(
     jsonEncode(body),
     status,
@@ -85,6 +88,14 @@ class _Api implements HttpClientAdapter {
     }
     if (options.path == '/auth/login') {
       logins.add(options.data as Map);
+      if (wrongPassword) {
+        return _json({
+          'error': {
+            'code': 'INVALID_CREDENTIALS',
+            'message': 'Invalid email/phone or password',
+          },
+        }, 401);
+      }
       return _json({
         'accessToken': 'access-1',
         'refreshToken': 'refresh-1',
@@ -190,6 +201,66 @@ Finder _field(String label) => find.widgetWithText(TextFormField, label);
 void main() {
   setUp(() => BrandingService.current = Branding.fallback());
   tearDown(Get.reset);
+
+  testWidgets('after a wrong password the boxes keep what was typed, and '
+      'can be typed in again', (tester) async {
+    _remember();
+    final (api, _) = await _open(tester, '/login');
+    api.wrongPassword = true;
+
+    await tester.enterText(_field('Phone or email'), '9820000001');
+    await tester.enterText(_field('Password'), 'wrong-one');
+    await tester.tap(find.text('Sign in').last);
+    await _settle(tester);
+    expect(api.logins, hasLength(1));
+    expect(Get.find<AuthController>().errorMessage.value, isNotNull);
+    // Nothing typed is thrown away by a refusal.
+    expect(find.text('9820000001'), findsOneWidget);
+
+    // As a person does it: tap the box, then type on the keyboard.
+    await tester.tap(_field('Password'));
+    await _settle(tester);
+    tester.testTextInput.enterText('right-one');
+    await _settle(tester);
+    expect(
+      tester
+          .widget<EditableText>(
+            find.descendant(
+              of: _field('Password'),
+              matching: find.byType(EditableText),
+            ),
+          )
+          .controller
+          .text,
+      'right-one',
+    );
+
+    api.wrongPassword = false;
+    await tester.tap(find.text('Sign in').last);
+    await _settle(tester);
+    expect(api.logins.last['password'], 'right-one');
+    expect(find.text('Parent home'), findsOneWidget);
+  });
+
+  testWidgets('after a wrong School ID the box keeps it, and can be typed in '
+      'again', (tester) async {
+    final (api, _) = await _open(tester, '/school');
+
+    await tester.enterText(_field('School ID'), 'nowhere');
+    await tester.tap(find.text('Continue'));
+    await _settle(tester);
+    expect(Get.find<AuthController>().errorMessage.value, isNotNull);
+    expect(find.text('nowhere'), findsOneWidget);
+
+    await tester.tap(_field('School ID'));
+    await _settle(tester);
+    tester.testTextInput.enterText('sunrise');
+    await _settle(tester);
+    await tester.tap(find.text('Continue'));
+    await _settle(tester);
+    expect(api.sent, contains('GET /public/schools/sunrise/branding'));
+    expect(BrandingService.current.code, 'sunrise');
+  });
 
   group('a School ID', () {
     test('is read however it was typed', () {

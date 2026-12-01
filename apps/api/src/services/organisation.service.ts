@@ -157,7 +157,13 @@ export async function listBranches(
       code: true,
       city: true,
       status: true,
-      _count: { select: { students: true, teacherProfiles: true } },
+      // On the roll and on the staff now, as a school's own totals count them.
+      _count: {
+        select: {
+          students: { where: { deletedAt: null } },
+          teacherProfiles: { where: { removedAt: null, user: { deletedAt: null } } },
+        },
+      },
     },
   });
 

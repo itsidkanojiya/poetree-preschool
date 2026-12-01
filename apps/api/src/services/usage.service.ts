@@ -60,7 +60,13 @@ export async function usageReport(days = 30): Promise<UsageReport> {
   const [schools, attemptsBySchool, childrenBySchool, activities, attemptsByActivity] =
     await Promise.all([
       prismaUnscoped.school.findMany({
-        select: { id: true, name: true, status: true, _count: { select: { students: true } } },
+        select: {
+          id: true,
+          name: true,
+          status: true,
+          // Children on the roll, not those the office removed.
+          _count: { select: { students: { where: { deletedAt: null } } } },
+        },
         orderBy: { name: 'asc' },
       }),
       prismaUnscoped.activityAttempt.groupBy({

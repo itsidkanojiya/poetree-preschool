@@ -22,6 +22,7 @@ const PASSWORD = 'Family2026x';
 describe.skipIf(!dbUp)('removing a parent’s last child', () => {
   let school: TestSchool;
   let admin: Session;
+  let publisher: Session;
   let serial = 0;
 
   /** A new child with a new parent, as the office adds a family. */
@@ -81,6 +82,7 @@ describe.skipIf(!dbUp)('removing a parent’s last child', () => {
     const baseline = await seedBaseline();
     school = await seedSchool(baseline, 'alpha', 'Alpha Preschool');
     admin = await login(school.adminEmail);
+    publisher = await login(baseline.superAdminEmail);
   });
 
   afterAll(async () => {
@@ -148,6 +150,21 @@ describe.skipIf(!dbUp)('removing a parent’s last child', () => {
 
     const restore = await api.post(`${BASE}/students/${childId}/restore`).set(auth(admin));
     expect(restore.status).toBe(200);
+  });
+
+  it('a removed child, and a deleted parent, leave the school’s totals', async () => {
+    const counts = async () =>
+      (await api.get(`${BASE}/publication/schools/${school.id}`).set(auth(publisher))).body
+        .counts as { students: number; users: number };
+
+    const { childId } = await family();
+    const before = await counts();
+
+    expect((await api.delete(`${BASE}/students/${childId}`).set(auth(admin))).status).toBe(200);
+    const after = await counts();
+    // The child is removed, and their only parent's account deleted with them.
+    expect(after.students).toBe(before.students - 1);
+    expect(after.users).toBe(before.users - 1);
   });
 
   it('of two parents, only the one with no other child here goes', async () => {

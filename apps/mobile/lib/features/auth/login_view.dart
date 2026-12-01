@@ -14,8 +14,34 @@ import 'auth_controller.dart';
 /// first and this one wears that school's name and logo. A phone with no
 /// school remembered is sent back there — sign-in never runs without one.
 /// "Change school" goes back too, for a phone moving to another school.
-class LoginView extends GetView<AuthController> {
+class LoginView extends StatefulWidget {
   const LoginView({super.key});
+
+  @override
+  State<LoginView> createState() => _LoginViewState();
+}
+
+/// Holds what is typed, and the form, for as long as the screen is open.
+///
+/// They used to be made in `build`. Signing in asks for the focus scope with
+/// this screen's context, which makes the screen rebuild on every change of
+/// focus from then on — so after one refused sign-in, each rebuild threw the
+/// boxes away for new, empty ones, and tapping a box (a change of focus)
+/// replaced the very box that was tapped. Nothing could be typed until the
+/// app was restarted.
+class _LoginViewState extends State<LoginView> {
+  final identifier = TextEditingController();
+  final password = TextEditingController();
+  final formKey = GlobalKey<FormState>();
+
+  AuthController get controller => Get.find<AuthController>();
+
+  @override
+  void dispose() {
+    identifier.dispose();
+    password.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -27,9 +53,6 @@ class LoginView extends GetView<AuthController> {
         (_) => unawaited(controller.changeSchool()),
       );
     }
-    final identifier = TextEditingController();
-    final password = TextEditingController();
-    final formKey = GlobalKey<FormState>();
     final theme = Theme.of(context);
 
     Future<void> submit() async {

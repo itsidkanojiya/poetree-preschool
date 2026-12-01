@@ -91,7 +91,7 @@ final _chapters = [
   {
     'id': 'b1',
     'name': 'EVS Book',
-    'coverUrl': null,
+    'coverUrl': '/api/v1/catalogue/assets/k1',
     'chapters': [
       {
         ..._video('c1', 'Leaves', watched: true),
@@ -216,10 +216,12 @@ void main() {
     await tester.tap(find.text('EVS'));
     await _settle(tester);
 
-    // No shelf of books in between: the subject is its book.
+    // No shelf of books in between: the subject is its book — shown with
+    // the cover the publisher uploaded for it.
     expect(Get.currentRoute, AppRoutes.subjectChapters);
     expect(api.asked, contains('/catalogue/children/s1/chapters?evs'));
-    expect(find.text('EVS Book'), findsNothing);
+    expect(find.text('EVS Book'), findsOneWidget);
+    expect(api.asked, contains('/catalogue/assets/k1?'));
     expect(find.text('Leaves'), findsOneWidget);
     expect(find.text('Video watched'), findsOneWidget);
     expect(find.text('Pages'), findsOneWidget);
@@ -238,8 +240,8 @@ void main() {
     // A chapter opens onto its video, its pages and its activities.
     await tester.tap(find.text('Leaves'));
     await _settle(tester);
-    expect(find.text('Step 1 · Video watched'), findsOneWidget);
-    expect(find.text('Step 2 · Read the pages'), findsOneWidget);
+    expect(find.text('Video watched'), findsOneWidget);
+    expect(find.text('Read the pages'), findsOneWidget);
     expect(find.text('Match the leaf'), findsOneWidget);
     expect(find.text('Match the shadow'), findsNothing);
     Get.back<void>();

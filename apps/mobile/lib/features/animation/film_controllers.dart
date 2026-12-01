@@ -90,6 +90,7 @@ class FilmBookGroup {
     required this.name,
     required this.films,
     List<FilmChapter>? chapters,
+    this.coverPath,
   }) : chapters = chapters ?? films;
 
   /// Read from a subject's videos (`films`) or from its chapters
@@ -100,9 +101,14 @@ class FilmBookGroup {
             .whereType<Map<String, dynamic>>()
             .map(FilmChapter.fromJson)
             .toList();
+    final cover = json['coverUrl'] as String?;
     return FilmBookGroup(
       id: json['id'] as String,
       name: json['name'] as String? ?? 'Book',
+      // Rooted at the domain, and our base URL already ends in /api/v1.
+      coverPath: cover == null || cover.isEmpty
+          ? null
+          : cover.replaceFirst('/api/v1', ''),
       chapters: chapters,
       films: chapters.where((chapter) => chapter.hasFilm).toList(),
     );
@@ -110,6 +116,9 @@ class FilmBookGroup {
 
   final String id;
   final String name;
+
+  /// The cover the publisher uploaded for the book, when there is one.
+  final String? coverPath;
 
   /// The chapters with a video, which is what the player steps through.
   final List<FilmChapter> films;

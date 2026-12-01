@@ -19,28 +19,34 @@ void main() {
     expect(speech.isOn.value, isTrue);
   });
 
-  test('saying something on a device with no engine is silent, not fatal', () async {
-    final speech = SpeechService();
-    await speech.init();
+  test(
+    'saying something on a device with no engine is silent, not fatal',
+    () async {
+      final speech = SpeechService();
+      await speech.init();
 
-    await speech.say('Trace the number one.');
-    await speech.wellDone();
-    await speech.stop();
-  });
+      await speech.say('Trace the number one.');
+      await speech.wellDone();
+      await speech.stop();
+    },
+  );
 
-  test('turning it off is remembered in the value even when storage fails', () async {
-    // Secure storage is also a plugin, and also missing here. The switch still
-    // has to move — losing the preference is a smaller failure than a switch
-    // that does nothing.
-    final speech = SpeechService();
-    await speech.init();
+  test(
+    'turning it off is remembered in the value even when storage fails',
+    () async {
+      // Secure storage is also a plugin, and also missing here. The switch still
+      // has to move — losing the preference is a smaller failure than a switch
+      // that does nothing.
+      final speech = SpeechService();
+      await speech.init();
 
-    await speech.setOn(false);
-    expect(speech.isOn.value, isFalse);
+      await speech.setOn(false);
+      expect(speech.isOn.value, isFalse);
 
-    await speech.setOn(true);
-    expect(speech.isOn.value, isTrue);
-  });
+      await speech.setOn(true);
+      expect(speech.isOn.value, isTrue);
+    },
+  );
 
   test('nothing is said while the sound is off', () async {
     final speech = SpeechService();

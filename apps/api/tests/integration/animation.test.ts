@@ -503,6 +503,41 @@ describe.skipIf(!dbUp)('books to read and films to watch', () => {
       expect(cleared.body.pictureUrl).toBeNull();
       expect(cleared.body.icon).toBe('globe');
     });
+
+    it('is the book’s cover when the subject has no picture of its own', async () => {
+      const png = Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+        'base64',
+      );
+      const cover = await api
+        .post(`${BASE}/publication/assets`)
+        .set(auth(publisher))
+        .attach('file', png, 'cover.png');
+      const coverUrl = `/api/v1/catalogue/assets/${cover.body.id}`;
+
+      const subject = await api
+        .post(`${BASE}/publication/book-subjects`)
+        .set(auth(publisher))
+        .send({ name: 'Maths', icon: 'numbers' });
+      // The cover is uploaded on the book, as publishers do.
+      await api
+        .patch(`${BASE}/publication/books/${filmedBookId}`)
+        .set(auth(publisher))
+        .send({ subjectId: subject.body.id, coverFileId: cover.body.id });
+
+      const shelf = await api
+        .get(`${BASE}/catalogue/children/${school.studentId}/subjects`)
+        .set(auth(parent));
+      const maths = shelf.body.find((row: { id: string | null }) => row.id === subject.body.id);
+      expect(maths.pictureUrl).toBe(coverUrl);
+
+      // And inside the subject, the book carries its cover.
+      const chapters = await api
+        .get(`${BASE}/catalogue/children/${school.studentId}/chapters`)
+        .query({ subjectId: subject.body.id })
+        .set(auth(parent));
+      expect(chapters.body[0].coverUrl).toBe(coverUrl);
+    });
   });
   describe('the subjects the platform shipped with', () => {
     it('can be edited, filed under and opened, though their ids are not cuids', async () => {

@@ -27,8 +27,9 @@ void main() {
     // Asserted directly rather than by provoking a real overflow, which throws
     // a screenful of stack trace into every test run. The rule is the same: an
     // infinite minimum width cannot sit beside anything in a Row.
-    final size = AppTheme.light.filledButtonTheme.style?.minimumSize
-        ?.resolve(<WidgetState>{});
+    final size = AppTheme.light.filledButtonTheme.style?.minimumSize?.resolve(
+      <WidgetState>{},
+    );
 
     expect(size, isNotNull);
     expect(size!.width, double.infinity);

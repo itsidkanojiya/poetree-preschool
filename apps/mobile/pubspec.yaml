@@ -6,7 +6,7 @@ description: >-
 publish_to: "none"
 
 # The one version of the one app, raised for every Play Store release.
-version: 1.0.2+4
+version: 1.0.3+5
 
 environment:
   sdk: ^3.12.0

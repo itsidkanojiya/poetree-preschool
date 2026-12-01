@@ -69,7 +69,11 @@ class SubjectChaptersView extends GetView<FilmVideosController> {
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
                 children: [
                   for (final book in books) ...[
-                    if (headed)
+                    // The book with its cover, when it has one; otherwise
+                    // its name, and only when there is more than one book.
+                    if (book.coverPath != null)
+                      _BookHeader(book: book)
+                    else if (headed)
                       Padding(
                         padding: const EdgeInsets.fromLTRB(4, 4, 4, 10),
                         child: Text(
@@ -254,6 +258,58 @@ class _ChapterCard extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// A book at the head of its chapters: the cover the publisher uploaded, as
+/// the child knows it from the bag, beside its name.
+class _BookHeader extends StatelessWidget {
+  const _BookHeader({required this.book});
+
+  final FilmBookGroup book;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final count = book.chapters.length;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Row(
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: SizedBox(
+              width: 72,
+              height: 96,
+              child: AuthedImage(path: book.coverPath!),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  book.name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  count == 1 ? '1 chapter' : '$count chapters',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.outline,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

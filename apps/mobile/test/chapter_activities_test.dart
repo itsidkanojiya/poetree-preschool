@@ -12,6 +12,7 @@ import 'package:poetree_school/features/activities/activity_models.dart';
 import 'package:poetree_school/features/activities/activity_places.dart';
 import 'package:poetree_school/features/animation/film_chapter_view.dart';
 import 'package:poetree_school/features/animation/film_controllers.dart';
+import 'package:poetree_school/features/animation/film_player_view.dart';
 
 /// A 2D & 3D chapter: its video first, then its activities — each child's own
 /// progress kept, and the chapter finished only when every activity is done.
@@ -290,44 +291,45 @@ void main() {
       await _settle(tester);
       await tester.pumpWidget(
         GetMaterialApp(
-          home: FilmChapterView(
-            videos: videos,
-            chapterId: 'c1',
-            autoPlay: false,
-          ),
+          home: FilmChapterView(videos: videos, chapterId: 'c1'),
         ),
       );
       await _settle(tester);
       return videos;
     }
 
-    testWidgets('keeps its activities shut until the video is watched', (
+    testWidgets('opens on everything at once: video, pages and activities', (
       tester,
     ) async {
-      final videos = await open(
+      await open(
         tester,
         watched: false,
+        chapter: {
+          'id': 'c1',
+          'name': 'Shapes',
+          'animation': {'videoId': 'aaaaaaaaaaa', 'url': 'https://youtu.be/a'},
+          'pdf': {
+            'url': '/api/v1/catalogue/children/s1/chapters/c1/pdf',
+            'sizeBytes': 2048,
+            'version': 'f1',
+          },
+        },
         activities: [_activity('a1', 'Circles'), _activity('a2', 'Squares')],
       );
 
-      expect(find.text('Step 1 · Watch the video'), findsOneWidget);
-      expect(find.text('Opens after the video'), findsNWidgets(2));
-
-      await tester.tap(find.text('Circles'));
-      await _settle(tester);
-      expect(find.text('Watch the video first'), findsOneWidget);
-      await tester.pump(const Duration(seconds: 4));
-      await _settle(tester);
-
-      // The video reaches its end.
-      videos.markWatched('c1');
-      await _settle(tester);
-      expect(find.text('Step 1 · Video watched'), findsOneWidget);
-      expect(find.text('Opens after the video'), findsNothing);
+      // Nothing plays by itself and nothing waits for the video.
+      expect(find.byType(FilmPlayerView), findsNothing);
+      expect(find.text('Watch the video'), findsOneWidget);
+      expect(find.text('Read the pages'), findsOneWidget);
+      expect(find.text('Circles'), findsOneWidget);
+      expect(find.text('Squares'), findsOneWidget);
       expect(find.text('4 questions'), findsNWidgets(2));
+      expect(find.byIcon(Icons.lock_rounded), findsNothing);
+      expect(find.text('Opens after the video'), findsNothing);
+      expect(find.text('0 of 2 done'), findsOneWidget);
     });
 
-    testWidgets('with no video, opens its activities at once and its pages', (
+    testWidgets('with no video, shows its pages and activities', (
       tester,
     ) async {
       await open(
@@ -346,32 +348,8 @@ void main() {
       );
 
       expect(find.textContaining('Watch the video'), findsNothing);
-      expect(find.text('Step 1 · Read the pages'), findsOneWidget);
-      expect(find.text('Opens after the video'), findsNothing);
+      expect(find.text('Read the pages'), findsOneWidget);
       expect(find.text('4 questions'), findsOneWidget);
-    });
-
-    testWidgets('reads its pages after the video, as step two', (tester) async {
-      await open(
-        tester,
-        watched: false,
-        chapter: {
-          'id': 'c1',
-          'name': 'Shapes',
-          'animation': {'videoId': 'aaaaaaaaaaa', 'url': 'https://youtu.be/a'},
-          'pdf': {
-            'url': '/api/v1/catalogue/children/s1/chapters/c1/pdf',
-            'sizeBytes': 2048,
-            'version': 'f1',
-          },
-        },
-        activities: [_activity('a1', 'Circles')],
-      );
-
-      expect(find.text('Step 1 · Watch the video'), findsOneWidget);
-      expect(find.text('Step 2 · Read the pages'), findsOneWidget);
-      // The pages are open before the video; the activities wait for it.
-      expect(find.text('Opens after the video'), findsOneWidget);
     });
 
     testWidgets('opens straight onto the activities on a return visit', (
@@ -389,7 +367,7 @@ void main() {
       videos.places['a2'] = const SavedPlace(index: 2, correct: 1);
       await _settle(tester);
 
-      expect(find.text('Step 1 · Video watched'), findsOneWidget);
+      expect(find.text('Video watched'), findsOneWidget);
       expect(find.text('1 of 2 done'), findsOneWidget);
       expect(find.text('Done · play again any time'), findsOneWidget);
       expect(find.text('Carry on · question 3 of 4'), findsOneWidget);

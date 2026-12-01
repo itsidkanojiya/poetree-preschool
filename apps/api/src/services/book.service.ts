@@ -418,6 +418,9 @@ export async function subjectsForChild(studentId: string): Promise<SubjectForChi
       filmCount: 0,
       filmsToWatch: 0,
     };
+    // A subject with no picture of its own wears its first book's cover —
+    // publishers upload a cover on the book, and the tile showed only an icon.
+    group.pictureUrl ??= book.coverUrl;
     group.bookCount += 1;
     group.chapterCount += chaptersIn.get(book.id) ?? 0;
     group.filmCount += filmsIn.get(book.id) ?? 0;

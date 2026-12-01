@@ -8,6 +8,7 @@ import '../../core/routes/app_pages.dart';
 import '../../core/theme/kid_icons.dart';
 import '../../core/theme/play_palette.dart';
 import '../../core/widgets/art.dart';
+import '../../core/widgets/authed_image.dart';
 import '../activities/activity_models.dart';
 import '../activities/activity_places.dart';
 import '../books/book_reader_view.dart';
@@ -15,30 +16,23 @@ import 'film_controllers.dart';
 import 'film_player_view.dart';
 import 'film_widgets.dart';
 
-/// One chapter: its video, its pages to read, and its activities.
+/// One chapter, with everything in it on one screen: its video, its pages
+/// to read, and its activities.
 ///
-/// The first time a child opens a chapter with a video it plays straight away,
-/// and the activities stay shut until it has been watched to the end. After
-/// that — this visit or any other, on any day — the chapter opens onto its
-/// activities, with the video there to watch again whenever they like. A
-/// chapter with no video opens its activities at once. Its pages, when the
-/// publisher has uploaded them, are there to read at any point. Each activity
-/// shows whether it is done, part-way (and where), or still to do; the chapter
-/// is finished when every one of them is done.
+/// Nothing waits for anything else and nothing starts by itself: a child (or
+/// the parent beside them) chooses — watch, read, or play — in any order, as
+/// often as they like. Each activity shows whether it is done, part-way (and
+/// where), or still to do; the chapter is finished when the video has been
+/// watched and every activity is done.
 class FilmChapterView extends StatefulWidget {
   const FilmChapterView({
     required this.videos,
     required this.chapterId,
-    this.autoPlay = true,
     super.key,
   });
 
   final FilmVideosController videos;
   final String chapterId;
-
-  /// Plays the video on a first visit. Off only in tests, which have no
-  /// video player to open.
-  final bool autoPlay;
 
   @override
   State<FilmChapterView> createState() => _FilmChapterViewState();
@@ -46,21 +40,6 @@ class FilmChapterView extends StatefulWidget {
 
 class _FilmChapterViewState extends State<FilmChapterView> {
   FilmVideosController get _videos => widget.videos;
-
-  @override
-  void initState() {
-    super.initState();
-    final chapter = _videos.chapterById(widget.chapterId);
-    // Video first: on a first visit there is nothing else to do yet.
-    if (widget.autoPlay &&
-        chapter != null &&
-        chapter.hasFilm &&
-        !chapter.isWatched) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _play(chapter);
-      });
-    }
-  }
 
   void _play(FilmChapter chapter) {
     final hasActivities = _videos.activitiesOf(chapter.id).isNotEmpty;
@@ -86,19 +65,7 @@ class _FilmChapterViewState extends State<FilmChapterView> {
     ),
   );
 
-  Future<void> _open(FilmChapter chapter, ActivityDefinition activity) async {
-    if (chapter.hasFilm && !chapter.isWatched) {
-      Get
-        ..closeAllSnackbars()
-        ..snackbar(
-          'Watch the video first',
-          'The activities open when the video has been watched to the end.',
-          snackPosition: SnackPosition.BOTTOM,
-          margin: const EdgeInsets.all(16),
-        );
-      return;
-    }
-
+  Future<void> _open(ActivityDefinition activity) async {
     await Get.toNamed<void>(
       AppRoutes.activityPlay,
       arguments: {
@@ -129,56 +96,82 @@ class _FilmChapterViewState extends State<FilmChapterView> {
       final complete = _videos.isComplete(chapter);
       final loading = _videos.activitiesLoading.value && activities.isEmpty;
       final problem = _videos.activitiesError.value;
-      // Only the steps this chapter has, numbered as they come.
-      final readStep = chapter.hasFilm ? 2 : 1;
-      final activitiesStep = readStep + (chapter.hasPdf ? 1 : 0);
+
+      final doors = <Widget>[
+        if (chapter.hasFilm)
+          _Door(
+            icon: chapter.isWatched
+                ? Icons.replay_rounded
+                : Icons.play_arrow_rounded,
+            title: chapter.isWatched ? 'Video watched' : 'Watch the video',
+            subtitle: chapter.isWatched
+                ? 'Tap to watch again'
+                : chapter.has3d
+                ? 'In 2D and 3D'
+                : 'Tap to play',
+            colors: chapter.isWatched
+                ? const [FilmColors.mint, Color(0xFF1FA383)]
+                : FilmColors.banner,
+            done: chapter.isWatched,
+            onTap: () => _play(chapter),
+          ),
+        if (chapter.hasPdf)
+          _Door(
+            icon: Icons.menu_book_rounded,
+            title: 'Read the pages',
+            subtitle: 'The chapter as printed',
+            colors: const [FilmColors.sky, Color(0xFF2B7FD6)],
+            onTap: () => _read(chapter),
+          ),
+      ];
 
       return Scaffold(
         appBar: AppBar(
-          title: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(chapter.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-              Text(
-                _videos.subjectName,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ],
+          title: Text(
+            _videos.subjectName,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
         ),
         body: RefreshIndicator(
           onRefresh: _videos.loadActivities,
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
             children: [
-              if (chapter.hasFilm) ...[
-                _VideoStep(chapter: chapter, onPlay: () => _play(chapter)),
+              _ChapterHeader(
+                chapter: chapter,
+                art: _videos.art,
+                done: done,
+                total: activities.length,
+              ),
+              if (doors.isNotEmpty) ...[
                 const SizedBox(height: 16),
-              ],
-              if (chapter.hasPdf) ...[
-                _ReadStep(step: readStep, onRead: () => _read(chapter)),
-                const SizedBox(height: 16),
+                // Side by side when there are two: the child sees both at
+                // once and picks one. Tall enough to hit with a small thumb.
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final (index, door) in doors.indexed) ...[
+                        if (index > 0) const SizedBox(width: 12),
+                        Expanded(child: door),
+                      ],
+                    ],
+                  ),
+                ),
               ],
               if (complete && activities.isNotEmpty) ...[
-                _ChapterComplete(withVideo: chapter.hasFilm),
                 const SizedBox(height: 16),
+                _ChapterComplete(withVideo: chapter.hasFilm),
               ],
-              _StepTitle(
-                step: activitiesStep,
+              const SizedBox(height: 22),
+              _SectionTitle(
                 title: 'Activities',
                 trailing: activities.isEmpty
                     ? null
                     : '$done of ${activities.length} done',
               ),
-              if (activities.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                FilmProgressBar(
-                  done: done,
-                  total: activities.length,
-                  color: FilmColors.mint,
-                ),
-              ],
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               if (loading)
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 24),
@@ -193,9 +186,8 @@ class _FilmChapterViewState extends State<FilmChapterView> {
                   _ActivityTile(
                     number: index + 1,
                     activity: activity,
-                    locked: chapter.hasFilm && !chapter.isWatched,
                     place: _videos.places[activity.id],
-                    onTap: () => _open(chapter, activity),
+                    onTap: () => _open(activity),
                   ),
                   const SizedBox(height: 10),
                 ],
@@ -207,10 +199,179 @@ class _FilmChapterViewState extends State<FilmChapterView> {
   }
 }
 
-class _StepTitle extends StatelessWidget {
-  const _StepTitle({required this.step, required this.title, this.trailing});
+/// The chapter at the top: its picture, its name, and how far the child has
+/// got through its activities.
+class _ChapterHeader extends StatelessWidget {
+  const _ChapterHeader({
+    required this.chapter,
+    required this.art,
+    required this.done,
+    required this.total,
+  });
 
-  final int step;
+  final FilmChapter chapter;
+
+  /// The subject's picture, for a chapter with none of its own.
+  final String art;
+  final int done;
+  final int total;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final tone = toneFor(chapter.name);
+    final cover = chapter.coverPath;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: tone.wash,
+        borderRadius: BorderRadius.circular(28),
+      ),
+      child: Row(
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: SizedBox(
+              width: 88,
+              height: 88,
+              child: cover != null
+                  ? AuthedImage(path: cover)
+                  : ColoredBox(
+                      color: Colors.white.withValues(alpha: 0.7),
+                      child: Center(child: ArtIcon(art, size: 64)),
+                    ),
+            ),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (chapter.number != null)
+                  Text(
+                    'Chapter ${chapter.number}',
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: tone.deep,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                Text(
+                  chapter.name,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    height: 1.15,
+                    color: tone.deep,
+                  ),
+                ),
+                if (total > 0) ...[
+                  const SizedBox(height: 10),
+                  FilmProgressBar(
+                    done: done,
+                    total: total,
+                    color: FilmColors.mint,
+                    track: Colors.white.withValues(alpha: 0.8),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One way into the chapter — the video, or its pages: a big coloured tile.
+class _Door extends StatelessWidget {
+  const _Door({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.colors,
+    required this.onTap,
+    this.done = false,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final List<Color> colors;
+  final VoidCallback onTap;
+  final bool done;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      container: true,
+      button: true,
+      label: '$title. $subtitle',
+      excludeSemantics: true,
+      child: Material(
+        borderRadius: BorderRadius.circular(24),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Ink(
+            decoration: BoxDecoration(gradient: LinearGradient(colors: colors)),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 128),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 56,
+                        height: 56,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.25),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(icon, color: Colors.white, size: 34),
+                      ),
+                      const Spacer(),
+                      if (done)
+                        const Icon(
+                          Icons.check_circle_rounded,
+                          color: Colors.white,
+                          size: 28,
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.92),
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle({required this.title, this.trailing});
+
   final String title;
   final String? trailing;
 
@@ -219,27 +380,10 @@ class _StepTitle extends StatelessWidget {
     final theme = Theme.of(context);
     return Row(
       children: [
-        Container(
-          width: 28,
-          height: 28,
-          decoration: const BoxDecoration(
-            color: FilmColors.violet,
-            shape: BoxShape.circle,
-          ),
-          alignment: Alignment.center,
-          child: Text(
-            '$step',
-            style: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-        ),
-        const SizedBox(width: 10),
         Expanded(
           child: Text(
             title,
-            style: theme.textTheme.titleMedium?.copyWith(
+            style: theme.textTheme.titleLarge?.copyWith(
               fontWeight: FontWeight.w800,
             ),
           ),
@@ -248,7 +392,7 @@ class _StepTitle extends StatelessWidget {
           Text(
             trailing!,
             style: theme.textTheme.labelLarge?.copyWith(
-              color: FilmColors.mint,
+              color: const Color(0xFF15803D),
               fontWeight: FontWeight.w800,
             ),
           ),
@@ -257,191 +401,28 @@ class _StepTitle extends StatelessWidget {
   }
 }
 
-/// Step one: the video. A call to watch it on a first visit; afterwards a
-/// tick, and the way to watch it again.
-class _VideoStep extends StatelessWidget {
-  const _VideoStep({required this.chapter, required this.onPlay});
-
-  final FilmChapter chapter;
-  final VoidCallback onPlay;
-
-  @override
-  Widget build(BuildContext context) {
-    final watched = chapter.isWatched;
-
-    return Semantics(
-      container: true,
-      button: true,
-      label: watched ? 'Watch the video again' : 'Watch the video',
-      excludeSemantics: true,
-      child: Material(
-        borderRadius: BorderRadius.circular(24),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onPlay,
-          child: Ink(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: watched
-                    ? const [FilmColors.mint, Color(0xFF1FA383)]
-                    : FilmColors.banner,
-              ),
-            ),
-            padding: const EdgeInsets.all(18),
-            child: Row(
-              children: [
-                Container(
-                  width: 58,
-                  height: 58,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.25),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    watched ? Icons.replay_rounded : Icons.play_arrow_rounded,
-                    color: Colors.white,
-                    size: 36,
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        watched
-                            ? 'Step 1 · Video watched'
-                            : 'Step 1 · Watch the video',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 17,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        watched
-                            ? 'Watch it again any time — your activities are kept.'
-                            : 'The activities open when it ends.',
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.92),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                if (watched)
-                  const Icon(Icons.check_circle_rounded, color: Colors.white),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The chapter's pages, as printed — to read whenever the child likes.
-class _ReadStep extends StatelessWidget {
-  const _ReadStep({required this.step, required this.onRead});
-
-  final int step;
-  final VoidCallback onRead;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      container: true,
-      button: true,
-      label: 'Read the pages',
-      excludeSemantics: true,
-      child: Material(
-        borderRadius: BorderRadius.circular(24),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onRead,
-          child: Ink(
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                colors: [FilmColors.sky, Color(0xFF2B7FD6)],
-              ),
-            ),
-            padding: const EdgeInsets.all(18),
-            child: Row(
-              children: [
-                Container(
-                  width: 58,
-                  height: 58,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.25),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.menu_book_rounded,
-                    color: Colors.white,
-                    size: 32,
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Step $step · Read the pages',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 17,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        'The chapter as printed. Pinch to look closer.',
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.92),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const Icon(Icons.chevron_right_rounded, color: Colors.white),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _ActivityTile extends StatelessWidget {
   const _ActivityTile({
     required this.number,
     required this.activity,
-    required this.locked,
     required this.place,
     required this.onTap,
   });
 
   final int number;
   final ActivityDefinition activity;
-  final bool locked;
   final SavedPlace? place;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colors = theme.colorScheme;
     final tone = toneFor(activity.title);
     final content = activity.content!;
     final saved = place;
     final inProgress = !activity.isDone && saved != null && saved.index > 0;
 
-    final (status, statusColour) = locked
-        ? ('Opens after the video', colors.outline)
-        : activity.isDone
+    final (status, statusColour) = activity.isDone
         ? ('Done · play again any time', const Color(0xFF15803D))
         : inProgress
         ? (
@@ -461,7 +442,7 @@ class _ActivityTile extends StatelessWidget {
       label: 'Activity $number, ${activity.title}, $status',
       excludeSemantics: true,
       child: Material(
-        color: locked ? colors.surfaceContainerHighest : tone.wash,
+        color: tone.wash,
         borderRadius: BorderRadius.circular(22),
         child: InkWell(
           borderRadius: BorderRadius.circular(22),
@@ -471,22 +452,18 @@ class _ActivityTile extends StatelessWidget {
             child: Row(
               children: [
                 Container(
-                  width: 54,
-                  height: 54,
+                  width: 56,
+                  height: 56,
                   decoration: BoxDecoration(
-                    color: locked
-                        ? colors.surface
-                        : Colors.white.withValues(alpha: 0.7),
+                    color: Colors.white.withValues(alpha: 0.75),
                     borderRadius: BorderRadius.circular(18),
                   ),
                   alignment: Alignment.center,
-                  child: locked
-                      ? Icon(Icons.lock_rounded, color: colors.outline)
-                      : KidIcon(
-                          glyphForActivity(activity.type),
-                          size: 30,
-                          color: tone.ink,
-                        ),
+                  child: KidIcon(
+                    glyphForActivity(activity.type),
+                    size: 30,
+                    color: tone.ink,
+                  ),
                 ),
                 const SizedBox(width: 14),
                 Expanded(
@@ -496,7 +473,7 @@ class _ActivityTile extends StatelessWidget {
                       Text(
                         'Activity $number',
                         style: theme.textTheme.labelSmall?.copyWith(
-                          color: locked ? colors.outline : tone.deep,
+                          color: tone.deep,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -506,7 +483,7 @@ class _ActivityTile extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.titleMedium?.copyWith(
                           fontWeight: FontWeight.w800,
-                          color: locked ? colors.outline : tone.deep,
+                          color: tone.deep,
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -521,20 +498,13 @@ class _ActivityTile extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                if (activity.isDone && !locked)
-                  const Icon(
-                    Icons.check_circle_rounded,
-                    color: FilmColors.mint,
-                    size: 30,
-                  )
-                else
-                  Icon(
-                    locked
-                        ? Icons.lock_outline_rounded
-                        : Icons.play_circle_fill_rounded,
-                    color: locked ? colors.outline : tone.ink,
-                    size: 30,
-                  ),
+                Icon(
+                  activity.isDone
+                      ? Icons.check_circle_rounded
+                      : Icons.play_circle_fill_rounded,
+                  color: activity.isDone ? FilmColors.mint : tone.ink,
+                  size: 34,
+                ),
               ],
             ),
           ),

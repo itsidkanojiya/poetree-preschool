@@ -135,8 +135,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
     }
 
-    expect(find.text('Step 1 · Video watched'), findsOneWidget);
-    expect(find.text('Step 2 · Read the pages'), findsOneWidget);
+    expect(find.text('Video watched'), findsOneWidget);
+    expect(find.text('Read the pages'), findsOneWidget);
     expect(find.text('Circles'), findsOneWidget);
   });
 }

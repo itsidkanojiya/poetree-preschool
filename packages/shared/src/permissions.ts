@@ -137,6 +137,9 @@ const SCHOOL_ADMIN: Permission[] = [
   'fee:refund',
   'fee:cancel_invoice',
   'homework:read',
+  // The office sets and corrects homework for any class of its school.
+  'homework:manage',
+  'homework:review',
   'timetable:read',
   'timetable:manage',
   'notice:read',

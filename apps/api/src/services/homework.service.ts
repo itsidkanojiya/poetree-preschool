@@ -40,6 +40,8 @@ async function notifyHomeworkPublished(
   classroomId: string,
   title: string,
   dueDate: Date,
+  /** "New homework" when it is set; "Homework updated" when it is edited. */
+  heading = 'New homework',
 ): Promise<void> {
   const enrolments = await prisma.studentEnrolment.findMany({
     where: { classroomId, status: 'ACTIVE' },
@@ -59,7 +61,7 @@ async function notifyHomeworkPublished(
     schoolId,
     userIds: guardians,
     type: 'HOMEWORK_ASSIGNED',
-    title: 'New homework',
+    title: heading,
     body: `${title} — due ${due}.`,
     entityType: 'Homework',
     entityId: homeworkId,
@@ -387,32 +389,94 @@ export async function updateHomework(
 
   const existing = await prisma.homework.findFirst({
     where: { id: homeworkId },
-    select: { id: true, classroomId: true, dueDate: true },
+    select: {
+      id: true,
+      classroomId: true,
+      title: true,
+      dueDate: true,
+      status: true,
+      allowsSubmission: true,
+      attachments: { select: { fileId: true } },
+    },
   });
   if (!existing) throw ApiError.notFound('Homework not found');
   await assertTeacherOwnsClassroom(existing.classroomId);
 
-  await prisma.homework.update({
-    where: { id: homeworkId },
-    data: {
-      title: input.title,
-      description: input.description,
-      dueDate: input.dueDate,
-      subjectId: input.subjectId,
-      allowsSubmission: input.allowsSubmission,
-      learningActivityId: input.learningActivityId,
-    },
+  // Work already sent in has to stay somewhere a teacher can mark it.
+  if (input.allowsSubmission === false && existing.allowsSubmission) {
+    const sentIn = await prisma.homeworkSubmission.count({
+      where: { homeworkId, status: { not: 'PENDING' } },
+    });
+    if (sentIn > 0) {
+      throw ApiError.conflict(
+        'Some children have already sent this in, so it has to keep taking work in.',
+      );
+    }
+  }
+
+  // `fileIds` is the whole set after the edit. What is already on the homework
+  // may stay whoever uploaded it; anything new must be the editor's own upload
+  // — a homework picture is shown to every family in the class.
+  const wanted = input.fileIds ? [...new Set(input.fileIds)] : null;
+  const current = new Set(existing.attachments.map((a) => a.fileId));
+  const adding = wanted?.filter((fileId) => !current.has(fileId)) ?? [];
+  if (adding.length > 0) {
+    const owned = await prisma.fileObject.findMany({
+      where: { id: { in: adding }, uploadedById: actorUserId },
+      select: { id: true },
+    });
+    if (owned.length !== adding.length) {
+      throw ApiError.badRequest('You can only attach files you uploaded yourself');
+    }
+  }
+
+  await prisma.$transaction(async (tx) => {
+    await tx.homework.update({
+      where: { id: homeworkId },
+      data: {
+        title: input.title,
+        description: input.description,
+        dueDate: input.dueDate,
+        subjectId: input.subjectId,
+        allowsSubmission: input.allowsSubmission,
+        learningActivityId: input.learningActivityId,
+      },
+    });
+    if (wanted) {
+      await tx.homeworkAttachment.deleteMany({
+        where: { homeworkId, fileId: { notIn: wanted } },
+      });
+      if (adding.length > 0) {
+        await tx.homeworkAttachment.createMany({
+          data: adding.map((fileId) => ({ schoolId, homeworkId, fileId })),
+          skipDuplicates: true,
+        });
+      }
+    }
   });
 
   await writeAuditLog({
-    action: 'HOMEWORK_PUBLISHED',
+    action: 'HOMEWORK_UPDATED',
     entity: 'Homework',
     entityId: homeworkId,
     schoolId,
     actorUserId,
-    before: { dueDate: existing.dueDate.toISOString().slice(0, 10) },
+    before: { title: existing.title, dueDate: existing.dueDate.toISOString().slice(0, 10) },
     after: { fields: Object.keys(input) },
   });
+
+  // Families already have it: tell them it changed, so nobody works from the
+  // old page or the old date. A draft has reached nobody yet.
+  if (existing.status === 'PUBLISHED') {
+    await notifyHomeworkPublished(
+      schoolId,
+      homeworkId,
+      existing.classroomId,
+      input.title ?? existing.title,
+      input.dueDate ?? existing.dueDate,
+      'Homework updated',
+    );
+  }
 
   return getHomework(homeworkId);
 }

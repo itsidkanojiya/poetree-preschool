@@ -56,9 +56,28 @@ class TeacherHomeworkView extends GetView<TeacherHomeworkController> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          item.title,
-                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: Padding(
+                                padding: const EdgeInsets.only(top: 12),
+                                child: Text(
+                                  item.title,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            // A wrong date or a missing page is corrected
+                            // here, not by setting the work a second time.
+                            IconButton(
+                              tooltip: 'Edit',
+                              icon: const Icon(Icons.edit_outlined),
+                              onPressed: () => _compose(context, editing: item),
+                            ),
+                          ],
                         ),
                         const SizedBox(height: 4),
                         Text(
@@ -206,13 +225,24 @@ class TeacherHomeworkView extends GetView<TeacherHomeworkController> {
     );
   }
 
-  Future<void> _compose(BuildContext context) async {
-    final titleField = TextEditingController();
-    final detailField = TextEditingController();
+  /// Setting new work, or — with [editing] — correcting work already set.
+  Future<void> _compose(
+    BuildContext context, {
+    TeacherHomework? editing,
+  }) async {
+    final titleField = TextEditingController(text: editing?.title ?? '');
+    final detailField = TextEditingController(text: editing?.description ?? '');
     final picker = ImagePicker();
+    // Pictures already on the homework that are being kept, and new ones
+    // still on the phone.
+    final kept = <AttachedFile>[...?editing?.attachments];
     final worksheets = <XFile>[];
-    var due = DateTime.now().add(const Duration(days: 2));
-    var allowsSubmission = true;
+    final today = DateUtils.dateOnly(DateTime.now());
+    var due =
+        DateTime.tryParse(editing?.dueDate ?? '') ??
+        today.add(const Duration(days: 2));
+    var allowsSubmission = editing?.allowsSubmission ?? true;
+    const max = TeacherHomeworkController.maxFiles;
 
     final confirmed = await showModalBottomSheet<bool>(
       context: context,
@@ -225,168 +255,238 @@ class TeacherHomeworkView extends GetView<TeacherHomeworkController> {
           bottom: MediaQuery.of(sheetContext).viewInsets.bottom + 20,
         ),
         child: StatefulBuilder(
-          builder: (context, setState) => Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Set work for the class',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: titleField,
-                autofocus: true,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(labelText: 'What to do'),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: detailField,
-                maxLines: 3,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(
-                  labelText: 'Details (optional)',
+          builder: (context, setState) => SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  editing == null ? 'Set work for the class' : 'Edit homework',
+                  style: Theme.of(context).textTheme.titleMedium,
                 ),
-              ),
-              const SizedBox(height: 12),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.event_outlined),
-                title: const Text('Due'),
-                subtitle: Text(DateFormat('EEE d MMM').format(due)),
-                trailing: const Icon(Icons.edit_calendar_outlined),
-                onTap: () async {
-                  final picked = await showDatePicker(
-                    context: context,
-                    initialDate: due,
-                    // Homework cannot be due before it is set.
-                    firstDate: DateTime.now(),
-                    lastDate: DateTime.now().add(const Duration(days: 180)),
-                  );
-                  if (picked != null) setState(() => due = picked);
-                },
-              ),
-              if (worksheets.isNotEmpty) ...[
-                const SizedBox(height: 4),
-                SizedBox(
-                  height: 84,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: worksheets.length,
-                    separatorBuilder: (_, _) => const SizedBox(width: 8),
-                    itemBuilder: (context, index) => Stack(
-                      children: [
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(14),
-                          // Off local disk: nothing has been uploaded yet.
-                          child: Image.file(
-                            File(worksheets[index].path),
-                            width: 84,
-                            height: 84,
-                            fit: BoxFit.cover,
+                const SizedBox(height: 16),
+                TextField(
+                  controller: titleField,
+                  autofocus: editing == null,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: const InputDecoration(labelText: 'What to do'),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: detailField,
+                  maxLines: 3,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: const InputDecoration(
+                    labelText: 'Details (optional)',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.event_outlined),
+                  title: const Text('Due'),
+                  subtitle: Text(DateFormat('EEE d MMM').format(due)),
+                  trailing: const Icon(Icons.edit_calendar_outlined),
+                  onTap: () async {
+                    final picked = await showDatePicker(
+                      context: context,
+                      initialDate: due,
+                      // Homework cannot be due before it is set — but work
+                      // being corrected keeps the date it already has.
+                      firstDate: due.isBefore(today) ? due : today,
+                      lastDate: today.add(const Duration(days: 180)),
+                    );
+                    if (picked != null) setState(() => due = picked);
+                  },
+                ),
+                if (kept.isNotEmpty || worksheets.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  SizedBox(
+                    height: 84,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: kept.length + worksheets.length,
+                      separatorBuilder: (_, _) => const SizedBox(width: 8),
+                      itemBuilder: (context, index) => Stack(
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(14),
+                            child: index < kept.length
+                                // Already on the homework, at the school.
+                                ? (kept[index].isImage
+                                      ? AuthedImage(
+                                          path: kept[index].path,
+                                          width: 84,
+                                          height: 84,
+                                        )
+                                      : Container(
+                                          width: 84,
+                                          height: 84,
+                                          color: Theme.of(
+                                            context,
+                                          ).colorScheme.surfaceContainerHighest,
+                                          child: const Icon(
+                                            Icons.description_outlined,
+                                          ),
+                                        ))
+                                // Off local disk: not uploaded yet.
+                                : Image.file(
+                                    File(worksheets[index - kept.length].path),
+                                    width: 84,
+                                    height: 84,
+                                    fit: BoxFit.cover,
+                                  ),
                           ),
-                        ),
-                        Positioned(
-                          top: 2,
-                          right: 2,
-                          child: GestureDetector(
-                            onTap: () =>
-                                setState(() => worksheets.removeAt(index)),
-                            child: const CircleAvatar(
-                              radius: 11,
-                              backgroundColor: Colors.black54,
-                              child: Icon(
-                                Icons.close,
-                                size: 13,
-                                color: Colors.white,
+                          Positioned(
+                            top: 2,
+                            right: 2,
+                            child: GestureDetector(
+                              onTap: () => setState(
+                                () => index < kept.length
+                                    ? kept.removeAt(index)
+                                    : worksheets.removeAt(index - kept.length),
+                              ),
+                              child: const CircleAvatar(
+                                radius: 11,
+                                backgroundColor: Colors.black54,
+                                child: Icon(
+                                  Icons.close,
+                                  size: 13,
+                                  color: Colors.white,
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-              // Photographing a page from the workbook is how a preschool
-              // teacher shares a worksheet; the portal takes PDFs for anyone
-              // who has one ready.
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: worksheets.length >= 3
-                          ? null
-                          : () async {
-                              final picked = await picker.pickImage(
-                                source: ImageSource.camera,
-                                imageQuality: 70,
-                                maxWidth: 1600,
-                              );
-                              if (picked != null) {
-                                setState(() => worksheets.add(picked));
-                              }
-                            },
-                      icon: const Icon(Icons.photo_camera_outlined, size: 18),
-                      label: const Text('Photograph it'),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: worksheets.length >= 3
-                          ? null
-                          : () async {
-                              final picked = await picker.pickImage(
-                                source: ImageSource.gallery,
-                                imageQuality: 70,
-                                maxWidth: 1600,
-                              );
-                              if (picked != null) {
-                                setState(() => worksheets.add(picked));
-                              }
-                            },
-                      icon: const Icon(Icons.photo_library_outlined, size: 18),
-                      label: const Text('From gallery'),
+                        ],
+                      ),
                     ),
                   ),
                 ],
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                value: allowsSubmission,
-                onChanged: (value) => setState(() => allowsSubmission = value),
-                title: const Text('Parents can send the work back'),
-                subtitle: const Text('A photo of what the child did'),
-              ),
-              const SizedBox(height: 8),
-              FilledButton(
-                onPressed: () => Navigator.of(sheetContext).pop(true),
-                child: const Text('Set and publish'),
-              ),
-              const SizedBox(height: 4),
-            ],
+                // Photographing a page from the workbook is how a preschool
+                // teacher shares a worksheet; the portal takes PDFs for anyone
+                // who has one ready.
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: kept.length + worksheets.length >= max
+                            ? null
+                            : () async {
+                                final picked = await picker.pickImage(
+                                  source: ImageSource.camera,
+                                  imageQuality: 70,
+                                  maxWidth: 1600,
+                                );
+                                if (picked != null) {
+                                  setState(() => worksheets.add(picked));
+                                }
+                              },
+                        icon: const Icon(Icons.photo_camera_outlined, size: 18),
+                        label: const Text('Photograph it'),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: kept.length + worksheets.length >= max
+                            ? null
+                            : () async {
+                                // Several at once: a worksheet is often a few
+                                // pages. Only as many as there is room for.
+                                final picked = await picker.pickMultiImage(
+                                  imageQuality: 70,
+                                  maxWidth: 1600,
+                                );
+                                final room =
+                                    max - kept.length - worksheets.length;
+                                if (picked.isNotEmpty) {
+                                  setState(
+                                    () => worksheets.addAll(picked.take(room)),
+                                  );
+                                }
+                              },
+                        icon: const Icon(
+                          Icons.photo_library_outlined,
+                          size: 18,
+                        ),
+                        label: const Text('From gallery'),
+                      ),
+                    ),
+                  ],
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    '${kept.length + worksheets.length} of $max pictures',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: allowsSubmission,
+                  onChanged: (value) =>
+                      setState(() => allowsSubmission = value),
+                  title: const Text('Parents can send the work back'),
+                  subtitle: const Text('A photo of what the child did'),
+                ),
+                const SizedBox(height: 8),
+                FilledButton(
+                  onPressed: () => Navigator.of(sheetContext).pop(true),
+                  child: Text(
+                    editing == null ? 'Set and publish' : 'Save changes',
+                  ),
+                ),
+                const SizedBox(height: 4),
+              ],
+            ),
           ),
         ),
       ),
     );
 
     if (confirmed != true) return;
-    if (titleField.text.trim().length < 2) return;
+    if (titleField.text.trim().length < 2) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text('Say what the homework is first.')),
+        );
+      return;
+    }
 
-    final failure = await controller.create(
-      title: titleField.text,
-      description: detailField.text,
-      dueDate: due,
-      allowsSubmission: allowsSubmission,
-      worksheetPaths: worksheets.map((w) => w.path).toList(),
-    );
+    final paths = worksheets.map((w) => w.path).toList();
+    final failure = editing == null
+        ? await controller.create(
+            title: titleField.text,
+            description: detailField.text,
+            dueDate: due,
+            allowsSubmission: allowsSubmission,
+            worksheetPaths: paths,
+          )
+        : await controller.edit(
+            editing,
+            title: titleField.text,
+            description: detailField.text,
+            dueDate: due,
+            allowsSubmission: allowsSubmission,
+            keptFileIds: kept.map((file) => file.id).toList(),
+            newPaths: paths,
+          );
 
     if (!context.mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(failure ?? 'Set for the class.')));
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            failure ??
+                (editing == null
+                    ? 'Set for the class.'
+                    : 'Saved. Families are told it changed.'),
+          ),
+        ),
+      );
   }
 }
 

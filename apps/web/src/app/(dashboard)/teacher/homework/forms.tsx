@@ -1,7 +1,8 @@
 'use client';
 
 import { useActionState } from 'react';
-import type { SubmissionStatus, SubmissionSummary } from '@poetree/shared';
+import Link from 'next/link';
+import type { HomeworkSummary, SubmissionStatus, SubmissionSummary } from '@poetree/shared';
 import {
   Field,
   FieldSet,
@@ -13,7 +14,14 @@ import {
   Textarea,
 } from '@/components/ui/form';
 import { Avatar, Notice } from '@/components/ui/layout';
-import { createHomeworkAction, reviewSubmissionAction, type HomeworkState } from './actions';
+import { KeptForm, PendingButton } from '@/components/ui/kept-form';
+import {
+  createHomeworkAction,
+  reviewSubmissionAction,
+  updateHomeworkAction,
+  type HomeworkState,
+} from './actions';
+import { HomeworkFiles } from './files';
 
 interface MyClassroom {
   id: string;
@@ -37,8 +45,9 @@ export function NewHomeworkForm({
 
   if (classrooms.length === 0) {
     return (
-      <Notice tone="info" title="No classes assigned">
-        Ask the school office to assign you as a class teacher.
+      <Notice tone="info" title="No classes yet">
+        Homework is set for a class. A teacher needs to be assigned to one by the school office;
+        the office needs a class in this year.
       </Notice>
     );
   }
@@ -90,17 +99,14 @@ export function NewHomeworkForm({
         </Field>
       )}
 
-      <Field
-        label="Worksheet (optional)"
-        hint="A page for the family to print or work from. PDF or a photograph."
-      >
-        <Input
-          name="worksheets"
-          type="file"
-          multiple
-          accept="application/pdf,image/jpeg,image/png,image/webp"
-        />
-      </Field>
+      <div>
+        <p className="mb-1.5 text-sm font-medium text-navy-950">Pictures or pages (optional)</p>
+        <p className="mb-2 text-xs text-slate-500">
+          What the family works from: photographs of the page, or a PDF.
+        </p>
+        {/* Remounted after a save, so the next homework starts with none. */}
+        <HomeworkFiles key={state.success ?? 'new'} />
+      </div>
 
       <div className="space-y-2.5">
         <label className="flex items-center gap-2.5 text-sm text-slate-700">
@@ -115,6 +121,80 @@ export function NewHomeworkForm({
 
       <SubmitButton pendingLabel="Saving…">Set homework</SubmitButton>
     </form>
+  );
+}
+
+/**
+ * Correcting homework that is already set: its words, its date and its
+ * pictures. The class it was set for stays. Families who already have it are
+ * told it changed.
+ */
+export function EditHomeworkForm({ homework, base }: { homework: HomeworkSummary; base: string }) {
+  const [state, formAction, pending] = useActionState<HomeworkState, FormData>(
+    updateHomeworkAction.bind(null, homework.id, base),
+    {},
+  );
+
+  return (
+    <KeptForm action={formAction} className="space-y-5">
+      <FormError message={state.error} />
+
+      <FieldSet>
+        <Field label="Class" hint="Homework stays with the class it was set for.">
+          <Input value={homework.classroom.label} disabled readOnly />
+        </Field>
+        <Field label="Due date" required>
+          <Input name="dueDate" type="date" required defaultValue={homework.dueDate} />
+        </Field>
+      </FieldSet>
+
+      <Field label="Title" required>
+        <Input name="title" required minLength={2} maxLength={160} defaultValue={homework.title} />
+      </Field>
+
+      <Field label="What should the child do?">
+        <Textarea name="description" rows={3} defaultValue={homework.description ?? ''} />
+      </Field>
+
+      <div>
+        <p className="mb-1.5 text-sm font-medium text-navy-950">Pictures or pages</p>
+        <HomeworkFiles
+          initial={homework.attachments.map((file) => ({
+            id: file.id,
+            name: file.originalName,
+            isImage: file.mimeType.startsWith('image/'),
+          }))}
+        />
+      </div>
+
+      <label className="flex items-center gap-2.5 text-sm text-slate-700">
+        <input
+          type="checkbox"
+          name="allowsSubmission"
+          defaultChecked={homework.allowsSubmission}
+          className="h-4 w-4 rounded border-navy-300 text-navy-900"
+        />
+        Parents can upload the finished work
+      </label>
+
+      {homework.status === 'PUBLISHED' && (
+        <p className="text-sm text-slate-600">
+          The class already has this homework. Saving tells the families it was updated.
+        </p>
+      )}
+
+      <div className="flex flex-wrap items-center gap-3">
+        <PendingButton pending={pending} pendingLabel="Saving…">
+          Save changes
+        </PendingButton>
+        <Link
+          href={base}
+          className="inline-flex min-h-[44px] items-center rounded-xl px-4 text-sm font-medium text-slate-600 hover:bg-slate-100"
+        >
+          Cancel
+        </Link>
+      </div>
+    </KeptForm>
   );
 }
 

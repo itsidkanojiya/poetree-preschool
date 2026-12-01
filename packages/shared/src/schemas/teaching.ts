@@ -26,6 +26,9 @@ export type ClassroomPostType = (typeof CLASSROOM_POST_TYPES)[number];
 /* Homework                                                                   */
 /* -------------------------------------------------------------------------- */
 
+/** How many pictures or pages one piece of homework may carry. */
+export const HOMEWORK_MAX_FILES = 15;
+
 export const createHomeworkSchema = z.object({
   classroomId: idSchema,
   subjectId: idSchema.nullable().optional(),
@@ -33,7 +36,8 @@ export const createHomeworkSchema = z.object({
   description: z.string().trim().max(4000).optional(),
   dueDate: z.coerce.date(),
   allowsSubmission: z.boolean().default(false),
-  fileIds: z.array(idSchema).max(10).optional(),
+  /** The pictures and pages that go with it. On an edit: the whole set. */
+  fileIds: z.array(idSchema).max(HOMEWORK_MAX_FILES).optional(),
   /**
    * Homework that IS an activity in the app.
    *
@@ -110,7 +114,7 @@ export interface HomeworkSummary {
    * The worksheet the teacher attached.
    *
    * Carried on the list rather than behind a detail call: there are at most
-   * ten, and a round trip per card would make a parent's homework tab N+1 on
+   * fifteen, and a round trip per card would make a parent's homework tab N+1 on
    * exactly the connection least able to afford it.
    */
   attachments: AttachedFile[];

@@ -17,6 +17,7 @@ class TeacherHomework {
     required this.pending,
     required this.attachments,
     this.description,
+    this.allowsSubmission = false,
   });
 
   factory TeacherHomework.fromJson(Map<String, dynamic> json) {
@@ -27,6 +28,7 @@ class TeacherHomework {
       description: json['description'] as String?,
       dueDate: json['dueDate'] as String,
       status: json['status'] as String? ?? 'DRAFT',
+      allowsSubmission: json['allowsSubmission'] as bool? ?? false,
       assigned: (progress['total'] as num?)?.toInt() ?? 0,
       completed: (progress['completed'] as num?)?.toInt() ?? 0,
       pending: (progress['pending'] as num?)?.toInt() ?? 0,
@@ -42,6 +44,9 @@ class TeacherHomework {
   final String? description;
   final String dueDate;
   final String status;
+
+  /// Whether families can send the finished work back.
+  final bool allowsSubmission;
   final int assigned;
   final int completed;
   final int pending;
@@ -106,6 +111,10 @@ class TeacherHomeworkController extends GetxController {
   TeacherHomeworkController({required this.classroomId});
 
   final String? classroomId;
+
+  /// How many pictures one piece of homework may carry, as the school's side
+  /// allows.
+  static const maxFiles = 15;
 
   final items = <TeacherHomework>[].obs;
   final submissions = <Submission>[].obs;
@@ -177,7 +186,7 @@ class TeacherHomeworkController extends GetxController {
           'title': title.trim(),
           if (description != null && description.trim().isNotEmpty)
             'description': description.trim(),
-          'dueDate': dueDate.toIso8601String().substring(0, 10),
+          'dueDate': _dayOf(dueDate),
           'allowsSubmission': allowsSubmission,
           if (fileIds.isNotEmpty) 'fileIds': fileIds,
           'publish': true,
@@ -191,6 +200,53 @@ class TeacherHomeworkController extends GetxController {
       isSaving.value = false;
     }
   }
+
+  /// Corrects homework that is already set: its words, its date, and its
+  /// pictures — [keptFileIds] are the ones left on it, [newPaths] the ones
+  /// added. Families who already have it are told it changed. Returns null on
+  /// success.
+  Future<String?> edit(
+    TeacherHomework homework, {
+    required String title,
+    String? description,
+    required DateTime dueDate,
+    required bool allowsSubmission,
+    List<String> keptFileIds = const [],
+    List<String> newPaths = const [],
+  }) async {
+    isSaving.value = true;
+    try {
+      final fileIds = [...keptFileIds];
+      for (final path in newPaths) {
+        final uploaded = await api.upload<Map<String, dynamic>>('/files', path);
+        fileIds.add(uploaded['id'] as String);
+      }
+
+      await api.patch<Map<String, dynamic>>(
+        '/homework/${homework.id}',
+        body: {
+          'title': title.trim(),
+          'description': description?.trim() ?? '',
+          'dueDate': _dayOf(dueDate),
+          'allowsSubmission': allowsSubmission,
+          // The whole set: what was kept and what was added.
+          'fileIds': fileIds,
+        },
+      );
+      await load();
+      return null;
+    } on DioException catch (e) {
+      return _messageFor(e, 'Could not save the changes.');
+    } finally {
+      isSaving.value = false;
+    }
+  }
+
+  /// The day as the school's side reads it, whatever the phone's time zone.
+  static String _dayOf(DateTime date) =>
+      '${date.year.toString().padLeft(4, '0')}-'
+      '${date.month.toString().padLeft(2, '0')}-'
+      '${date.day.toString().padLeft(2, '0')}';
 
   Future<void> openSubmissions(String homeworkId) async {
     submissions.clear();

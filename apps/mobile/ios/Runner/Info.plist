@@ -2,6 +2,12 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSCameraUsageDescription</key>
+	<string>Take a photo of your child's homework or of a fee payment receipt to send to the school.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Choose a photo of homework, a payment receipt or your child's picture to send to the school.</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Saves school gallery photos you choose to download to your Photos.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>

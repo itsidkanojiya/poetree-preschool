@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { GENDERS, STUDENT_DOCUMENT_TYPES, type StudentDocumentType } from '@poetree/shared';
-import { API_BASE_URL, apiFetch, errorMessage } from '@/lib/api';
+import { API_BASE_URL, OFFICE_HEADERS, apiFetch, errorMessage } from '@/lib/api';
 import { ACCESS_COOKIE } from '@/lib/auth-cookies';
 import { cookies } from 'next/headers';
 import { ID } from '@/lib/document-proxy';
@@ -45,7 +45,7 @@ export async function attachDocumentAction(
 
     const response = await fetch(`${API_BASE_URL}/files`, {
       method: 'POST',
-      headers: token ? { authorization: `Bearer ${token}` } : {},
+      headers: { ...OFFICE_HEADERS, ...(token ? { authorization: `Bearer ${token}` } : {}) },
       body: upload,
       cache: 'no-store',
     });
@@ -140,7 +140,7 @@ export async function setStudentPhotoAction(
 
     const response = await fetch(`${API_BASE_URL}/files`, {
       method: 'POST',
-      headers: token ? { authorization: `Bearer ${token}` } : {},
+      headers: { ...OFFICE_HEADERS, ...(token ? { authorization: `Bearer ${token}` } : {}) },
       body: upload,
       cache: 'no-store',
     });

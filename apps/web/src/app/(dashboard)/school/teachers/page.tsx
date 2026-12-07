@@ -14,6 +14,7 @@ import { removeTeacherAction } from '../removal-actions';
 import { OutcomeToast } from '../outcome-toast';
 import { StatusToggle } from '../status-toggle';
 import { ExcelExportButton } from '@/components/excel-export';
+import { OfficeAccessButton } from './access';
 
 /** The consequences, said before they happen. */
 function removalBody(teacher: TeacherSummary): string {
@@ -138,6 +139,8 @@ export default async function TeachersPage({
                     'Sign-in',
                     // Printed on the report cards of their classes.
                     'Signature',
+                    // Office modules switched on for them, besides their classes.
+                    'Can open',
                     { label: 'Actions', hidden: true },
                   ]}
                 />
@@ -192,6 +195,13 @@ export default async function TeachersPage({
                             action={uploadTeacherSignatureAction.bind(null, teacher.userId)}
                             signatureUrl={teacher.signatureUrl}
                             name={teacher.name}
+                          />
+                        </TCell>
+                        <TCell>
+                          <OfficeAccessButton
+                            userId={teacher.userId}
+                            name={teacher.name}
+                            modules={teacher.officeModules}
                           />
                         </TCell>
                         <TCell numeric>

@@ -1,13 +1,15 @@
-import type { Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import type {
   AddTeacherRoleInput,
   CreateTeacherInput,
   ListUsersQuery,
+  OfficeModule,
   Paginated,
   TeacherSummary,
   UpdateTeacherInput,
   PersonRemovedResponse,
 } from '@poetree/shared';
+import { readOfficeModules } from '@poetree/shared';
 import { prisma } from '../db/prisma.js';
 import { requireSchoolId } from '../context/requestContext.js';
 import { ApiError } from '../lib/apiError.js';
@@ -52,6 +54,7 @@ function toSummary(user: TeacherRow): TeacherSummary {
     signatureUrl: user.signatureFileId ? `/api/v1/files/${user.signatureFileId}` : null,
     isParent: rolesHeld(user).includes('PARENT'),
     removedAt: user.teacherProfile?.removedAt?.toISOString() ?? null,
+    officeModules: readOfficeModules(user.teacherProfile?.officeModules),
     createdAt: user.createdAt.toISOString(),
   };
 }
@@ -374,4 +377,49 @@ export async function removeTeacher(
   });
 
   return { name: user.name, keptAsOtherRole: stillParent, childrenRemoved: [] };
+}
+
+/**
+ * Switches the office's modules on or off for a teacher: the whole list, as
+ * the School Admin left the switches. Takes effect on the teacher's next
+ * request — nothing is held in their session.
+ */
+export async function setOfficeModules(
+  userId: string,
+  modules: OfficeModule[],
+  actorUserId: string,
+): Promise<TeacherSummary> {
+  const profile = await prisma.teacherProfile.findFirst({
+    where: { userId, removedAt: null },
+    select: { id: true, officeModules: true },
+  });
+  // A removed teacher, or one at another school, is reported missing.
+  if (!profile) throw ApiError.notFound('Teacher not found');
+
+  const before = readOfficeModules(profile.officeModules);
+  const after = readOfficeModules(modules);
+  await prisma.teacherProfile.update({
+    where: { id: profile.id },
+    data: { officeModules: after.length > 0 ? after : Prisma.DbNull },
+  });
+
+  await writeAuditLog({
+    action: 'TEACHER_ACCESS_CHANGED',
+    entity: 'User',
+    entityId: userId,
+    schoolId: requireSchoolId(),
+    actorUserId,
+    metadata: { before, after },
+  });
+
+  return getTeacher(userId);
+}
+
+/** The office's modules a signed-in teacher holds; none once removed. */
+export async function officeModulesOf(userId: string): Promise<OfficeModule[]> {
+  const profile = await prisma.teacherProfile.findFirst({
+    where: { userId, removedAt: null },
+    select: { officeModules: true },
+  });
+  return readOfficeModules(profile?.officeModules);
 }

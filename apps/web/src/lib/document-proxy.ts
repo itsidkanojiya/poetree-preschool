@@ -1,6 +1,6 @@
 import { cookies } from 'next/headers';
 import { NextResponse, type NextRequest } from 'next/server';
-import { API_BASE_URL } from '@/lib/api';
+import { API_BASE_URL, OFFICE_HEADERS } from '@/lib/api';
 import { ACCESS_COOKIE } from '@/lib/auth-cookies';
 
 /**
@@ -42,6 +42,7 @@ export async function streamDocument(
   const response = await fetch(`${API_BASE_URL}${path}`, {
     headers: {
       ...(token ? { authorization: `Bearer ${token}` } : {}),
+      ...OFFICE_HEADERS,
       'x-no-accel': '1',
     },
     cache: 'no-store',

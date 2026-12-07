@@ -94,6 +94,7 @@ function requestMeta(req: Request) {
   return {
     ipAddress: req.ip ?? null,
     userAgent: req.header('user-agent') ?? null,
+    portal: req.header('x-poetree-office') === '1',
   };
 }
 
@@ -152,6 +153,10 @@ authRouter.get(
       req.auth!.schoolId,
       req.auth!.role,
     );
+    // A teacher's portal opens the office modules switched on for them.
+    if (user.role === 'TEACHER') {
+      user.officeModules = await authService.teacherOfficeModules(user.id, req.auth!.schoolId);
+    }
     res.json({ user });
   }),
 );

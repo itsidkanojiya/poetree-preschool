@@ -6,6 +6,7 @@ import {
   STUDENT_STATUSES,
   USER_STATUSES,
 } from '../enums.js';
+import type { OfficeModule } from '../officeModules.js';
 import {
   emailSchema,
   idSchema,
@@ -326,6 +327,8 @@ export interface TeacherSummary {
   isParent: boolean;
   /** When the school took them off its teachers. Null while they teach. */
   removedAt: string | null;
+  /** The office's modules switched on for them (`OFFICE_MODULES`). */
+  officeModules: OfficeModule[];
   createdAt: string;
 }
 

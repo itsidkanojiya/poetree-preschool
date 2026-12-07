@@ -107,7 +107,8 @@ export default async function LoginPage({
           <LoginForm notice={reason ? NOTICES[reason] : undefined} />
 
           <p className="mt-8 rounded-xl bg-navy-50 px-4 py-3 text-center text-xs leading-relaxed text-navy-700">
-            Teacher and parent sign-in arrives with the school app in Phase&nbsp;2.
+            Teachers sign in here with their school email or phone. Parents use the Poetree Kids
+            app.
           </p>
         </div>
       </section>

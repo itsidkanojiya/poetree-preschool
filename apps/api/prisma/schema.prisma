@@ -776,6 +776,9 @@ model TeacherProfile {
   /// their name is still on last year's attendance and homework — but they no
   /// longer hold the role. Null while they teach here.
   removedAt     DateTime?
+  /// The office's modules the School Admin has switched on for this teacher
+  /// (`OFFICE_MODULES` in packages/shared): a list of keys. Null: none.
+  officeModules Json?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

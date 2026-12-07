@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
+import { officeModuleForPage, type OfficeModule } from '@poetree/shared';
 import {
   IconAward,
   IconCalendar,
@@ -184,20 +185,38 @@ const BRANCH_SWITCH: NavGroup = {
   items: [{ href: '/organisation', label: 'Switch branch', icon: <IconSchool size={18} /> }],
 };
 
+/**
+ * The office's menu cut down to the modules switched on for a teacher, under
+ * their own. Empty groups go; Teachers and Settings are on no switch.
+ */
+function officeNavFor(modules: readonly OfficeModule[]): NavGroup[] {
+  return SCHOOL_NAV.map((group) => ({
+    ...group,
+    heading: group.heading && group.heading !== 'Office' ? `Office · ${group.heading}` : 'Office',
+    items: group.items.filter((item) => {
+      const module = officeModuleForPage(item.href);
+      return module !== null && modules.includes(module);
+    }),
+  })).filter((group) => group.items.length > 0);
+}
+
 export function SidebarNav({
   role,
   badges = {},
+  officeModules = [],
 }: {
   role: string;
   /** Counts beside a link, by its address: what is waiting there. */
   badges?: Record<string, number>;
+  /** A teacher's switched-on office modules. */
+  officeModules?: readonly OfficeModule[];
 }) {
   const pathname = usePathname();
   const groups =
     role === 'PUBLICATION_ADMIN'
       ? PUBLICATION_NAV
       : role === 'TEACHER'
-        ? TEACHER_NAV
+        ? [...TEACHER_NAV, ...officeNavFor(officeModules)]
         : role === 'ORG_ADMIN'
           ? [...SCHOOL_NAV, BRANCH_SWITCH]
           : SCHOOL_NAV;

@@ -1,7 +1,7 @@
 import type { NextFunction, Request, Response } from 'express';
 import { ApiError } from '../lib/apiError.js';
 import { verifyAccessToken } from '../lib/tokens.js';
-import { currentSessionOf, isSingleDevice } from '../services/auth.service.js';
+import { currentSessionOf, isSingleDevice, isWebSession } from '../services/auth.service.js';
 import { prismaUnscoped } from '../db/prisma.js';
 import { profileRoles, rolesHeld } from '../services/roles.service.js';
 
@@ -45,7 +45,7 @@ export function authenticate(req: Request, _res: Response, next: NextFunction): 
     mustChangePassword: payload.mustChangePassword === true,
   };
 
-  if (!isSingleDevice(payload.role)) {
+  if (!isSingleDevice(payload.role) || isWebSession(payload.role, payload.sid)) {
     next();
     return;
   }

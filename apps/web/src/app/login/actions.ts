@@ -4,7 +4,7 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { isApiErrorBody, type LoginResponse, type Role } from '@poetree/shared';
 import { ACCESS_COOKIE, REFRESH_COOKIE, cookieOptions, homePathFor } from '@/lib/auth-cookies';
-import { API_BASE_URL } from '@/lib/api';
+import { API_BASE_URL, OFFICE_HEADERS } from '@/lib/api';
 
 export interface LoginState {
   error?: string;
@@ -18,7 +18,9 @@ export interface LoginState {
   schoolCodes?: string[];
 }
 
-const PORTAL_ROLES: Role[] = ['PUBLICATION_ADMIN', 'ORG_ADMIN', 'SCHOOL_ADMIN'];
+// Teachers too: their own classes, and the office modules switched on for them.
+// Parents use the app.
+const PORTAL_ROLES: Role[] = ['PUBLICATION_ADMIN', 'ORG_ADMIN', 'SCHOOL_ADMIN', 'TEACHER'];
 
 export async function loginAction(_prev: LoginState, formData: FormData): Promise<LoginState> {
   const identifier = String(formData.get('identifier') ?? '').trim();
@@ -34,7 +36,8 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
   try {
     const response = await fetch(`${API_BASE_URL}/auth/login`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      // As the office: a teacher's portal sign-in is kept apart from their phone.
+      headers: { 'content-type': 'application/json', ...OFFICE_HEADERS },
       body: JSON.stringify({ identifier, password, ...(schoolCode ? { schoolCode } : {}) }),
       cache: 'no-store',
     });

@@ -7,6 +7,10 @@ import {
   needsRefresh,
   readClaims,
 } from '@/lib/auth-cookies';
+import { officeModuleForPage } from '@poetree/shared';
+
+/** The path being rendered, for server components (which cannot read it). */
+const PATHNAME_HEADER = 'x-pathname';
 
 /**
  * Readable without signing in. The privacy policy and the account-deletion
@@ -110,7 +114,12 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
   const wrongTree =
     (pathname.startsWith('/publication') && claims.role !== 'PUBLICATION_ADMIN') ||
     (pathname.startsWith('/organisation') && claims.role !== 'ORG_ADMIN') ||
-    (pathname.startsWith('/school') && claims.role !== 'SCHOOL_ADMIN' && !inBranch) ||
+    (pathname.startsWith('/school') &&
+      claims.role !== 'SCHOOL_ADMIN' &&
+      !inBranch &&
+      // A teacher may reach the pages a switch can open; which switches they
+      // hold is checked by the school pages themselves, and by the API.
+      !(claims.role === 'TEACHER' && officeModuleForPage(pathname))) ||
     (pathname.startsWith('/teacher') && claims.role !== 'TEACHER');
 
   if (pathname === '/' || wrongTree) {
@@ -122,11 +131,19 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
     return response;
   }
 
-  if (!rotated) return NextResponse.next();
+  // The page being rendered learns its own path: the school pages check it
+  // against a teacher's switched-on modules on every navigation.
+  const forward = () => {
+    const headers = new Headers(request.headers);
+    headers.set(PATHNAME_HEADER, pathname);
+    return NextResponse.next({ request: { headers } });
+  };
+
+  if (!rotated) return forward();
 
   // Hand the fresh token to the page being rendered, not just to the browser.
   request.cookies.set(ACCESS_COOKIE, rotated.accessToken);
-  const response = NextResponse.next({ request });
+  const response = forward();
   response.cookies.set(ACCESS_COOKIE, rotated.accessToken, cookieOptions);
   response.cookies.set(REFRESH_COOKIE, rotated.refreshToken, cookieOptions);
   return response;

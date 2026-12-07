@@ -4,6 +4,7 @@ import { authenticate } from '../middleware/authenticate.js';
 import { enforceSchoolAccess } from '../middleware/enforceSchoolAccess.js';
 import { requirePasswordChange } from '../middleware/requirePasswordChange.js';
 import { tenantContext } from '../middleware/tenantContext.js';
+import { officeAccess } from '../middleware/officeAccess.js';
 import { prismaUnscoped } from '../db/prisma.js';
 import { authRouter } from './auth.routes.js';
 import { attendanceRouter } from './attendance.routes.js';
@@ -57,7 +58,7 @@ apiRouter.use('/public', publicRouter);
  */
 const secured = Router();
 //   requirePasswordChange — a temporary password may only be changed, not used
-secured.use(authenticate, enforceSchoolAccess, requirePasswordChange, tenantContext);
+secured.use(authenticate, enforceSchoolAccess, requirePasswordChange, tenantContext, officeAccess);
 
 secured.use('/publication', publicationRouter);
 

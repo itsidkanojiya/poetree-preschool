@@ -320,6 +320,8 @@ export const AUDIT_ACTIONS = [
   // keeps the account for the records it left behind, so both are events.
   'USER_REMOVED',
   'USER_RESTORED',
+  // The office modules a School Admin switched on for a teacher.
+  'TEACHER_ACCESS_CHANGED',
   // A teacher becoming a parent at the same school, or a parent a teacher, on
   // the one account they already had — and switching between the two.
   'ROLE_ADDED',

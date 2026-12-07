@@ -4,9 +4,10 @@ import type {
   BranchSummary,
   LoginInput,
   LoginResponse,
+  OfficeModule,
   Role,
 } from '@poetree/shared';
-import { SINGLE_DEVICE_ROLES } from '@poetree/shared';
+import { readOfficeModules, SINGLE_DEVICE_ROLES } from '@poetree/shared';
 import { prismaUnscoped } from '../db/prisma.js';
 import { ApiError } from '../lib/apiError.js';
 import { burnPasswordComparison, verifyPassword } from '../lib/password.js';
@@ -50,6 +51,8 @@ export interface AuthTokens {
 export interface RequestMeta {
   ipAddress?: string | null;
   userAgent?: string | null;
+  /** Signing in to the portal rather than the app. */
+  portal?: boolean;
 }
 
 function toAuthenticatedUser(
@@ -102,6 +105,18 @@ const SIGNED_IN_ELSEWHERE = 'SIGNED_IN_ELSEWHERE';
 
 export function isSingleDevice(role: string): boolean {
   return (SINGLE_DEVICE_ROLES as readonly string[]).includes(role);
+}
+
+/**
+ * A teacher's portal session is kept apart from their phone: the portal is a
+ * second tool, not a second phone. Its session id says so, which is all the
+ * checks below read — signing in on a new phone leaves it alone, and it never
+ * signs the phone out. Parents have no portal and no such session.
+ */
+const WEB_SESSION = 'web_';
+
+export function isWebSession(role: string, sessionId: string | null | undefined): boolean {
+  return role === 'TEACHER' && typeof sessionId === 'string' && sessionId.startsWith(WEB_SESSION);
 }
 
 /**
@@ -158,17 +173,23 @@ async function issueTokens(
 ) {
   const tokenId = newTokenId();
   const refreshToken = signRefreshToken({ userId: user.id, tokenId });
-  const sessionId = continuing ?? newTokenId();
   const role = activeRole ?? defaultRole(user);
+  const web = continuing ? isWebSession(role, continuing) : meta.portal === true && role === 'TEACHER';
+  const sessionId = continuing ?? (web ? `${WEB_SESSION}${newTokenId()}` : newTokenId());
 
   // A new sign-in by a parent or teacher is now their only one: every other
   // session they hold ends, and this one becomes the one requests are checked
   // against. Done before this session's own token exists, so it is not caught
   // in the sweep.
-  if (!continuing && isSingleDevice(role)) {
+  if (!continuing && isSingleDevice(role) && !web) {
     await prismaUnscoped.$transaction([
       prismaUnscoped.refreshToken.updateMany({
-        where: { userId: user.id, revokedAt: null },
+        where: {
+          userId: user.id,
+          revokedAt: null,
+          // A teacher's portal stays signed in when their phone changes.
+          OR: [{ sessionId: null }, { NOT: { sessionId: { startsWith: WEB_SESSION } } }],
+        },
         data: { revokedAt: new Date(), revokedBy: SIGNED_IN_ELSEWHERE },
       }),
       prismaUnscoped.user.update({
@@ -432,6 +453,7 @@ export async function refresh(rawToken: string, meta: RequestMeta): Promise<Logi
 
   if (
     isSingleDevice(role) &&
+    !isWebSession(role, sessionId) &&
     user.currentSessionId !== null &&
     user.currentSessionId !== sessionId
   ) {
@@ -633,6 +655,22 @@ export async function getAuthenticatedUser(
       : null;
 
   return toAuthenticatedUser(user, branch, activeRole);
+}
+
+/**
+ * A teacher's office modules, for `/auth/me` — which runs before the tenant
+ * context, so the school is the token's, given here.
+ */
+export async function teacherOfficeModules(
+  userId: string,
+  schoolId: string | null,
+): Promise<OfficeModule[]> {
+  if (!schoolId) return [];
+  const profile = await prismaUnscoped.teacherProfile.findFirst({
+    where: { userId, schoolId, removedAt: null },
+    select: { officeModules: true },
+  });
+  return readOfficeModules(profile?.officeModules);
 }
 
 /** The branches a group administrator may work in. */

@@ -29,3 +29,4 @@ export * from './schemas/question.js';
 export * from './schemas/pictures.js';
 export * from './schemas/tracing.js';
 export * from './schemas/games.js';
+export * from './officeModules.js';

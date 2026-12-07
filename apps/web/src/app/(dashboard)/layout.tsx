@@ -39,7 +39,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
       <aside className="z-20 border-b border-navy-950/[0.08] bg-white lg:sticky lg:top-0 lg:h-screen lg:w-[16.5rem] lg:shrink-0 lg:overflow-y-auto lg:border-b-0 lg:border-r">
         <div className="flex h-full flex-col">
           <Link
-            href={isSuperAdmin ? '/publication' : '/school'}
+            href={isSuperAdmin ? '/publication' : user.role === 'TEACHER' ? '/teacher' : '/school'}
             className="flex items-center gap-2.5 px-5 py-4"
           >
             <Image
@@ -73,7 +73,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
             )}
           </div>
 
-          <SidebarNav role={user.role} badges={badges} />
+          <SidebarNav role={user.role} badges={badges} officeModules={user.officeModules} />
 
           <div className="mt-auto hidden border-t border-navy-950/[0.06] p-4 lg:block">
             <Link

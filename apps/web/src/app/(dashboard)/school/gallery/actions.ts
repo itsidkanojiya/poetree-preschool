@@ -4,7 +4,7 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import type { GalleryDriveMoveResult, GalleryEventDetail } from '@poetree/shared';
-import { API_BASE_URL, apiFetch, errorMessage } from '@/lib/api';
+import { API_BASE_URL, OFFICE_HEADERS, apiFetch, errorMessage } from '@/lib/api';
 import { ACCESS_COOKIE } from '@/lib/auth-cookies';
 
 export interface GalleryState {
@@ -126,7 +126,7 @@ async function sendPicture(path: string, formData: FormData): Promise<{ error?: 
 
     const response = await fetch(`${API_BASE_URL}${path}`, {
       method: 'POST',
-      headers: token ? { authorization: `Bearer ${token}` } : {},
+      headers: { ...OFFICE_HEADERS, ...(token ? { authorization: `Bearer ${token}` } : {}) },
       body,
       cache: 'no-store',
     });

@@ -1,7 +1,7 @@
 import { cookies } from 'next/headers';
 import { NextResponse, type NextRequest } from 'next/server';
 import { SCHOOL_EXPORT_TYPES } from '@poetree/shared';
-import { API_BASE_URL } from '@/lib/api';
+import { API_BASE_URL, OFFICE_HEADERS } from '@/lib/api';
 import { ACCESS_COOKIE } from '@/lib/auth-cookies';
 
 /**
@@ -30,7 +30,7 @@ export async function GET(request: NextRequest): Promise<Response> {
 
   const token = (await cookies()).get(ACCESS_COOKIE)?.value;
   const response = await fetch(upstream, {
-    headers: token ? { authorization: `Bearer ${token}` } : {},
+    headers: { ...OFFICE_HEADERS, ...(token ? { authorization: `Bearer ${token}` } : {}) },
     cache: 'no-store',
   });
 

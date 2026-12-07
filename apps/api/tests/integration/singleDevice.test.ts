@@ -85,6 +85,38 @@ describe.skipIf(!dbUp)('one device at a time', () => {
     expect(stale.body.error.code).toBe(ERROR_CODES.SESSION_REPLACED);
   });
 
+  it('lets a teacher use the portal beside their phone, without either signing the other out', async () => {
+    const portalLogin = (identifier: string) =>
+      api
+        .post(`${BASE}/auth/login`)
+        .set({ 'x-poetree-office': '1' })
+        .send({ identifier, password: TEST_PASSWORD });
+
+    const phone = await login(schoolA.teacherEmail);
+    const portal = await portalLogin(schoolA.teacherEmail);
+    expect(portal.status).toBe(200);
+    const portalAuth = { Authorization: `Bearer ${portal.body.accessToken}` };
+
+    expect((await api.get(`${BASE}/auth/me`).set(auth(phone))).status).toBe(200);
+    expect((await api.get(`${BASE}/auth/me`).set(portalAuth)).status).toBe(200);
+
+    // A new phone still replaces the old phone — and leaves the portal alone.
+    const newPhone = await login(schoolA.teacherEmail);
+    expect((await api.get(`${BASE}/auth/me`).set(auth(phone))).status).toBe(401);
+    expect((await api.get(`${BASE}/auth/me`).set(auth(newPhone))).status).toBe(200);
+    expect((await api.get(`${BASE}/auth/me`).set(portalAuth)).status).toBe(200);
+    const renewed = await api
+      .post(`${BASE}/auth/refresh`)
+      .send({ refreshToken: portal.body.refreshToken });
+    expect(renewed.status).toBe(200);
+
+    // A parent asking the same way is still held to one device: the portal is
+    // not theirs.
+    const parentPhone = await login(schoolA.parentPhone);
+    expect((await portalLogin(schoolA.parentPhone)).status).toBe(200);
+    expect((await api.get(`${BASE}/me/children`).set(auth(parentPhone))).status).toBe(401);
+  });
+
   it('leaves the office signed in on as many computers as it uses', async () => {
     const desk = await login(schoolA.adminEmail);
     const laptop = await login(schoolA.adminEmail);

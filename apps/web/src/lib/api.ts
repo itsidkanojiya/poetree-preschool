@@ -6,6 +6,14 @@ import { ACCESS_COOKIE } from './auth-cookies';
 
 export const API_BASE_URL = process.env.API_BASE_URL ?? 'http://127.0.0.1:4000/api/v1';
 
+/**
+ * Sent with every request the portal makes: the portal is the office's tool.
+ * For a teacher it opens the office modules the School Admin switched on for
+ * them (the API reads the switches; the header alone grants nothing). The app
+ * never sends it, so a teacher's app is unchanged.
+ */
+export const OFFICE_HEADERS = { 'x-poetree-office': '1' } as const;
+
 export class ApiRequestError extends Error {
   constructor(
     readonly status: number,
@@ -46,6 +54,7 @@ export async function apiFetch<T>(path: string, options: FetchOptions = {}): Pro
     headers: {
       ...(options.body ? { 'content-type': 'application/json' } : {}),
       ...(token ? { authorization: `Bearer ${token}` } : {}),
+      ...OFFICE_HEADERS,
     },
     body: options.body === undefined ? undefined : JSON.stringify(options.body),
     cache: 'no-store',

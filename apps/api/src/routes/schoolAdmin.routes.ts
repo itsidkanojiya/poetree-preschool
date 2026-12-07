@@ -44,6 +44,7 @@ import {
   confirmDeleteSchema,
   setPasswordSchema,
   updateTeacherSchema,
+  setOfficeModulesSchema,
 } from '@poetree/shared';
 import type {
   SchoolExportQuery,
@@ -76,6 +77,7 @@ import type {
   ConfirmDeleteInput,
   UpdateSubjectInput,
   UpdateTeacherInput,
+  SetOfficeModulesInput,
   ListRegistrationsQuery,
   SetSchoolLogoInput,
   SetSignatureInput,
@@ -172,6 +174,24 @@ schoolAdminRouter.get(
   validate({ params: idParamSchema }),
   asyncHandler(async (req, res) => {
     res.json(await teacherService.getTeacher(idOf(req)));
+  }),
+);
+
+/**
+ * The office's modules a teacher may open, one switch each. Never open to a
+ * teacher, whatever they hold: `/teachers` is on no switch.
+ */
+schoolAdminRouter.put(
+  '/teachers/:id/office-modules',
+  validate({ params: idParamSchema, body: setOfficeModulesSchema }),
+  asyncHandler(async (req, res) => {
+    res.json(
+      await teacherService.setOfficeModules(
+        idOf(req),
+        body<SetOfficeModulesInput>(req).modules,
+        req.auth!.userId,
+      ),
+    );
   }),
 );
 

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ROLES } from '../enums.js';
+import type { OfficeModule } from '../officeModules.js';
 import { idSchema, passwordSchema } from './common.js';
 
 /**
@@ -148,6 +149,11 @@ export interface AuthenticatedUser {
     name: string;
     code: string;
   } | null;
+  /**
+   * For a teacher: the office's modules the School Admin switched on for them,
+   * which the portal opens to them. Absent for everyone else.
+   */
+  officeModules?: OfficeModule[];
 }
 
 /**

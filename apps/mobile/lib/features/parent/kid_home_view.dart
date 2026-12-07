@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
@@ -11,6 +13,7 @@ import '../../core/widgets/kid_ui.dart';
 import '../../core/widgets/squish.dart';
 import '../announcements/announcements_view.dart';
 import '../games/games_hub_view.dart';
+import '../messages/family_messages.dart';
 import '../notifications/inbox_controller.dart';
 import '../tracing_module/tracing_module_views.dart';
 import 'child_controller.dart';
@@ -113,7 +116,12 @@ class KidHome extends StatelessWidget {
       ];
 
       return RefreshIndicator(
-        onRefresh: child.load,
+        onRefresh: () async {
+          if (Get.isRegistered<FamilyMessagesController>()) {
+            unawaited(Get.find<FamilyMessagesController>().load());
+          }
+          await child.load();
+        },
         child: ListView(
           padding: EdgeInsets.zero,
           children: [
@@ -131,6 +139,12 @@ class KidHome extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  // A message from the school stays on top until it is opened.
+                  if (Get.isRegistered<FamilyMessagesController>())
+                    FamilyMessageBanners(
+                      controller: Get.find<FamilyMessagesController>(),
+                      studentId: selected.id,
+                    ),
                   // The day at a glance, each figure one tap from its page.
                   TodayOverviewCard(
                     overview: TodayOverview.from(

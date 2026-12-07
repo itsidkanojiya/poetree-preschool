@@ -19,6 +19,7 @@ import '../../features/auth/registration_controller.dart';
 import '../../features/auth/registration_view.dart';
 import '../../features/gallery/gallery_media_view.dart';
 import '../../features/gallery/gallery_view.dart';
+import '../../features/messages/family_messages.dart';
 import '../../features/notifications/inbox_controller.dart';
 import '../../features/notifications/inbox_view.dart';
 import '../../features/parent/child_controller.dart';
@@ -62,6 +63,10 @@ class ParentBinding extends Bindings {
       permanent: true,
     );
     Get.put<ChildController>(ChildController(children), permanent: true);
+    Get.put<FamilyMessagesController>(
+      FamilyMessagesController(),
+      permanent: true,
+    );
     InboxBinding().dependencies();
   }
 }

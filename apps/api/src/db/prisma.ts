@@ -27,6 +27,9 @@ export const TENANT_MODELS = new Set<string>([
   'StudentDocument',
   // The ID cards the school issued, each with its number.
   'IdCardIssue',
+  // A school's messages to one child's family, and who has read them.
+  'FamilyMessage',
+  'FamilyMessageRecipient',
   // A parent's own request to join, before the school has agreed to it.
   //
   // Listed here so the school's queue is filtered to its own requests like

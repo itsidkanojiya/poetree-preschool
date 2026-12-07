@@ -348,6 +348,7 @@ enum NotificationType {
   RESULT_PUBLISHED
   CERTIFICATE_ISSUED
   BIRTHDAY_WISH
+  FAMILY_MESSAGE
 }
 
 // ---------------------------------------------------------------------------
@@ -518,6 +519,8 @@ model School {
   studentEnrolments        StudentEnrolment[]
   studentDocuments         StudentDocument[]
   idCardIssues             IdCardIssue[]
+  familyMessages           FamilyMessage[]
+  familyMessageRecipients  FamilyMessageRecipient[]
   academicYears            AcademicYear[]
   classrooms               Classroom[]
   classroomTeachers        ClassroomTeacher[]
@@ -740,6 +743,8 @@ model User {
   noticeReads              NoticeRead[]
   uploadedFiles            FileObject[]         @relation("FileUploader")
   notifications            Notification[]
+  familyMessagesSent       FamilyMessage[]      @relation("FamilyMessageSender")
+  familyMessagesReceived   FamilyMessageRecipient[]
   deviceTokens             DeviceToken[]
   suspendedSubscriptions   SchoolSubscription[] @relation("SubscriptionSuspender")
   reactivatedSubscriptions SchoolSubscription[] @relation("SubscriptionReactivator")
@@ -1011,6 +1016,7 @@ model Student {
   enrolments          StudentEnrolment[]
   documents           StudentDocument[]
   idCardIssues        IdCardIssue[]
+  familyMessages      FamilyMessage[]
   registrations       ParentRegistration[]
   attendanceRecords   AttendanceRecord[]
   homeworkSubmissions HomeworkSubmission[]
@@ -1086,6 +1092,56 @@ model StudentDocument {
 
   @@index([schoolId, studentId])
   @@map("student_documents")
+}
+
+/// What a message to a family is about, which picks its template and colour.
+enum FamilyMessageKind {
+  FEES
+  BEHAVIOUR
+  CONTACT
+  GENERAL
+}
+
+/// A message from the school to one child's family — "please pay the fees",
+/// "about your child's behaviour". One way: the parents read it, and the
+/// sender sees when. The sender's name is kept as written, so the message
+/// still says who sent it after their account is gone.
+model FamilyMessage {
+  id         String            @id @default(cuid())
+  schoolId   String
+  studentId  String
+  senderId   String?
+  senderName String            @db.VarChar(160)
+  kind       FamilyMessageKind @default(GENERAL)
+  body       String            @db.Text
+
+  createdAt DateTime @default(now())
+
+  school     School                   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  student    Student                  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  sender     User?                    @relation("FamilyMessageSender", fields: [senderId], references: [id], onDelete: SetNull)
+  recipients FamilyMessageRecipient[]
+
+  @@index([schoolId, createdAt])
+  @@index([schoolId, studentId])
+  @@map("family_messages")
+}
+
+/// One parent a family message went to, and when they read it.
+model FamilyMessageRecipient {
+  id        String    @id @default(cuid())
+  schoolId  String
+  messageId String
+  userId    String
+  readAt    DateTime?
+
+  school  School        @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  message FamilyMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user    User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([messageId, userId])
+  @@index([schoolId, userId, readAt])
+  @@map("family_message_recipients")
 }
 
 /// Where an issued ID card stands. Only an ACTIVE card is printed with its

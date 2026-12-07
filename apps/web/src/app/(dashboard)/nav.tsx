@@ -151,6 +151,7 @@ const SCHOOL_NAV: NavGroup[] = [
     tone: 'office',
     items: [
       { href: '/school/notices', label: 'Announcements', icon: <IconMegaphone size={18} /> },
+      { href: '/school/messages', label: 'Messages', icon: <IconParents size={18} /> },
       { href: '/school/gallery', label: 'Gallery', icon: <IconImage size={18} /> },
       { href: '/school/reports', label: 'Reports', icon: <IconChart size={18} /> },
       { href: '/school/certificates', label: 'Certificates', icon: <IconAward size={18} /> },
@@ -171,6 +172,7 @@ const TEACHER_NAV: NavGroup[] = [
       { href: '/teacher/attendance', label: 'Attendance', icon: <IconCalendar size={18} /> },
       { href: '/teacher/homework', label: 'Homework', icon: <IconPlan size={18} /> },
       { href: '/teacher/stream', label: 'Class stream', icon: <IconMegaphone size={18} /> },
+      { href: '/teacher/messages', label: 'Messages', icon: <IconParents size={18} /> },
       { href: '/teacher/results', label: 'Report cards', icon: <IconReport size={18} /> },
     ],
   },

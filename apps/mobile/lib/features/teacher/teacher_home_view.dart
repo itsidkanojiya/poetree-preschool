@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../core/routes/app_pages.dart';
 import '../../core/theme/app_theme.dart';
 import '../auth/auth_controller.dart';
+import '../messages/family_messages.dart';
 import '../notifications/inbox_view.dart';
 import '../results/report_entry_controller.dart';
 import '../results/report_entry_view.dart';
@@ -327,6 +328,17 @@ class _ClassCard extends StatelessWidget {
               ),
               _divider(colors),
               _CardAction(
+                icon: Icons.mark_email_unread_rounded,
+                label: 'Message',
+                onTap: () => Get.to<void>(
+                  () => TeacherMessagesView(
+                    classroomId: classroom.id,
+                    classroomLabel: classroom.label,
+                  ),
+                ),
+              ),
+              _divider(colors),
+              _CardAction(
                 icon: Icons.insights_rounded,
                 label: 'The class',
                 onTap: () =>
@@ -384,12 +396,18 @@ class _CardAction extends StatelessWidget {
             children: [
               Icon(icon, size: 19, color: colors.primary),
               const SizedBox(height: 4),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: colors.onSurface,
+              // Five actions share a narrow phone's width: a long word
+              // shrinks a little rather than spilling.
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: colors.onSurface,
+                  ),
                 ),
               ),
             ],

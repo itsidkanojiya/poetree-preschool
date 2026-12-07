@@ -24,7 +24,8 @@ export type NotificationType =
   | 'ACCOUNT_SECURITY'
   | 'RESULT_PUBLISHED'
   | 'CERTIFICATE_ISSUED'
-  | 'BIRTHDAY_WISH';
+  | 'BIRTHDAY_WISH'
+  | 'FAMILY_MESSAGE';
 
 export interface NotifyInput {
   schoolId: string;
@@ -39,7 +40,9 @@ export interface NotifyInput {
 
 /** Emergencies interrupt; everything else can wait for the reader to look. */
 function isUrgent(type: NotificationType): boolean {
-  return type === 'NOTICE_EMERGENCY' || type === 'ACCOUNT_SECURITY';
+  // A message written to this one family — unpaid fees, a word about their
+  // child — is the school asking them directly, and interrupts too.
+  return type === 'NOTICE_EMERGENCY' || type === 'ACCOUNT_SECURITY' || type === 'FAMILY_MESSAGE';
 }
 
 /**

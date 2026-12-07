@@ -54,6 +54,8 @@ export const PERMISSIONS = [
   'homework:manage',
   'homework:review',
   'classroom_post:manage',
+  // A message to one child's family, from the office or their teacher.
+  'family_message:send',
   'timetable:read',
   'timetable:manage',
 
@@ -142,6 +144,7 @@ const SCHOOL_ADMIN: Permission[] = [
   'homework:review',
   // And posts to any class's stream.
   'classroom_post:manage',
+  'family_message:send',
   'timetable:read',
   'timetable:manage',
   'notice:read',
@@ -173,6 +176,7 @@ const TEACHER: Permission[] = [
   'homework:manage',
   'homework:review',
   'classroom_post:manage',
+  'family_message:send',
   'timetable:read',
   'notice:read',
   'notice:manage',

@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 
 import '../../features/auth/auth_controller.dart';
+import '../../features/messages/family_messages.dart';
 import '../../features/parent/children_controller.dart';
 import '../../features/parent/child_controller.dart';
 import '../../features/parent/parent_home_view.dart'
@@ -171,6 +172,13 @@ class PushService extends GetxService {
       // a family with two must never see one's fees under the other's name.
       final studentId = message.data['studentId']?.toString();
       if (studentId != null && studentId.isNotEmpty) children.select(studentId);
+    }
+
+    // A message from the school is shown as the banner on the child's home,
+    // so the home only needs to have it.
+    if (entity == 'FamilyMessage' &&
+        Get.isRegistered<FamilyMessagesController>()) {
+      unawaited(Get.find<FamilyMessagesController>().load());
     }
 
     if (Get.currentRoute != AppRoutes.parent) {

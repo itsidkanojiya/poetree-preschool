@@ -25,6 +25,7 @@ import { FamilyCard } from './family';
 import { removeStudentAction, restoreStudentAction } from '../../removal-actions';
 import { RestoreButton } from '../../restore-button';
 import { OutcomeToast } from '../../outcome-toast';
+import { MessageParentsButton } from '../../messages/compose';
 import { SubmitButton } from '@/components/ui/form';
 import { issueCardsAction } from '../../id-cards/actions';
 import { CardManage, CardStatus } from '../../id-cards/manage';
@@ -361,6 +362,7 @@ export default async function StudentDetailPage({
         action={
           <span className="flex flex-wrap items-center gap-2">
             <EditStudent student={student} classrooms={sections} />
+            <MessageParentsButton studentId={student.id} childName={student.fullName} />
             {/* Opens in a tab rather than downloading: an office looks at a
                 card before deciding to print it. */}
             <a

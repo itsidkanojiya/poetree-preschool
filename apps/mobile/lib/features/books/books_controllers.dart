@@ -135,7 +135,7 @@ class SubjectsController extends GetxController {
           .map(ShelfSubject.fromJson)
           .toList();
     } on DioException catch (e) {
-      error.value = _problem(e, 'Could not load the subjects.');
+      error.value = _problem(e, 'Could not load the books.');
     } finally {
       isLoading.value = false;
     }

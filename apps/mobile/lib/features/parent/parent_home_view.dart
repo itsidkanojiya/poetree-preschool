@@ -68,6 +68,7 @@ class ParentHomeView extends StatelessWidget {
       // are. Absent rather than empty: an empty bar still takes its height.
       appBar:
           tab == ChildrenController.homeTab ||
+              tab == ChildrenController.learningTab ||
               tab == ChildrenController.settingsTab
           ? null
           : AppBar(
@@ -107,9 +108,11 @@ class ParentHomeView extends StatelessWidget {
 
         return Column(
           children: [
-            // On Home and Settings the switcher sits inside the header instead.
+            // On Home, Learning and Settings the switcher sits inside the
+            // header instead.
             if (children.children.length > 1 &&
                 tab != ChildrenController.homeTab &&
+                tab != ChildrenController.learningTab &&
                 tab != ChildrenController.settingsTab)
               _ChildSwitcher(children: children),
             Expanded(
@@ -128,6 +131,9 @@ class ParentHomeView extends StatelessWidget {
                   ),
                   ChildrenController.learningTab => _LearnTab(
                     children: children,
+                    switcher: children.children.length > 1
+                        ? _ChildSwitcher(children: children)
+                        : null,
                   ),
                   ChildrenController.progressTab => _ProgressTab(
                     child: child,
@@ -193,9 +199,12 @@ class ParentHomeView extends StatelessWidget {
 /// This was a card on the home page, behind everything a parent reads first.
 /// It is the only thing in the app a child does, so it gets a place on the bar.
 class _LearnTab extends StatelessWidget {
-  const _LearnTab({required this.children});
+  const _LearnTab({required this.children, this.switcher});
 
   final ChildrenController children;
+
+  /// The row of faces, for a family with more than one child here.
+  final Widget? switcher;
 
   @override
   Widget build(BuildContext context) {
@@ -210,6 +219,8 @@ class _LearnTab extends StatelessWidget {
       key: ValueKey(selected.id),
       studentId: selected.id,
       childName: selected.firstName,
+      switcher: switcher,
+      bell: InboxButton(onOpen: () => Get.toNamed<void>(AppRoutes.inbox)),
     );
   }
 }

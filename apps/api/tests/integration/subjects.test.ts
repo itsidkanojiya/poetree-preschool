@@ -125,16 +125,21 @@ describe.skipIf(!dbUp)('subjects, books and the second film', () => {
     expect(english.filmsToWatch).toBe(2);
   });
 
-  it('keeps an unfiled book reachable under "More books", last', async () => {
+  it('keeps an unfiled book reachable, last, under its own name', async () => {
     // A book must not vanish from a child's shelf because a dropdown in the
-    // admin panel was left empty.
+    // admin panel was left empty — and one such book is shown as itself, not
+    // as "More books".
     const subjects = await api
       .get(`${BASE}/catalogue/children/${school.studentId}/subjects`)
       .set(auth(parent));
 
     const last = subjects.body[subjects.body.length - 1];
     expect(last.id).toBeNull();
-    expect(last.name).toBe('More books');
+    const book = await prismaUnscoped.book.findUniqueOrThrow({
+      where: { id: unfiledBookId },
+      select: { name: true },
+    });
+    expect(last.name).toBe(book.name);
 
     const unfiled = await api
       .get(`${BASE}/catalogue/children/${school.studentId}/books`)

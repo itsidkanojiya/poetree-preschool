@@ -59,10 +59,10 @@ class KidHome extends StatelessWidget {
 
       final features = <_Feature>[
         _Feature(
-          label: 'Subjects',
+          label: 'My Books',
           art: AppIcons.subjects,
           color: const Color(0xFF3FA9F5),
-          note: 'Your books',
+          note: 'Read & learn',
           onTap: () => children.tab.value = ChildrenController.learningTab,
         ),
         // Only while the publisher has the module on. Off removes the tile

@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
+import 'package:poetree_school/core/widgets/authed_image.dart';
 import 'package:poetree_school/core/api/api_client.dart';
 import 'package:poetree_school/core/api/api_service.dart';
 import 'package:poetree_school/core/routes/app_pages.dart';
@@ -209,6 +210,18 @@ void main() {
     // Every subject the child has, videos or not — EVS wearing the picture
     // the publisher uploaded, Maths still its icon.
     expect(api.asked, contains('/catalogue/assets/p1?'));
+    // The whole cover, never cropped: a book's cover is taller than wide.
+    final cover = tester.widget<AuthedImage>(
+      find.byWidgetPredicate(
+        (w) => w is AuthedImage && w.path == '/catalogue/assets/p1',
+      ),
+    );
+    expect(cover.fit, BoxFit.contain);
+    // Called books, with the app's own header and how far the child has got.
+    expect(find.text('My Books'), findsOneWidget);
+    expect(find.text('Pick a book to start, Aarav'), findsOneWidget);
+    expect(find.text('Pick a subject'), findsNothing);
+    expect(find.text('1 of 3 videos watched'), findsOneWidget);
     expect(find.text('EVS'), findsOneWidget);
     expect(find.text('3 chapters'), findsOneWidget);
     expect(find.text('1 chapter'), findsOneWidget);
@@ -220,15 +233,18 @@ void main() {
     // the cover the publisher uploaded for it.
     expect(Get.currentRoute, AppRoutes.subjectChapters);
     expect(api.asked, contains('/catalogue/children/s1/chapters?evs'));
-    expect(find.text('EVS Book'), findsOneWidget);
+    // One book: its cover heads the path, beside the book's name.
     expect(api.asked, contains('/catalogue/assets/k1?'));
     expect(find.text('Leaves'), findsOneWidget);
     expect(find.text('Video watched'), findsOneWidget);
     expect(find.text('Pages'), findsOneWidget);
-    expect(find.text('Completed'), findsOneWidget);
     expect(find.text('Look and Learn'), findsOneWidget);
     expect(find.text('1/2 activities'), findsOneWidget);
     expect(find.text('Coming soon'), findsOneWidget);
+    // A path of chapters, each saying what to do next.
+    expect(find.text('3 chapters · 1 done'), findsOneWidget);
+    expect(find.text('Done'), findsOneWidget);
+    expect(find.text('Continue'), findsOneWidget);
 
     // A chapter with nothing in it yet says so, rather than opening empty.
     await tester.tap(find.text('Stories'));

@@ -56,7 +56,7 @@ class FilmSubjectsView extends GetView<SubjectsController> {
                         ),
                         const SizedBox(height: 14),
                         FilmProgressCard(
-                          title: 'Pick a subject',
+                          title: 'Pick a book',
                           done: watched,
                           total: films,
                         ),
@@ -85,7 +85,7 @@ class FilmSubjectsView extends GetView<SubjectsController> {
                       child: Padding(
                         padding: const EdgeInsets.only(bottom: 24),
                         child: Text(
-                          'Tap a subject to see its videos',
+                          'Tap a book to see its videos',
                           textAlign: TextAlign.center,
                           style: theme.textTheme.bodySmall,
                         ),

@@ -57,7 +57,7 @@ class FilmVideosView extends GetView<FilmVideosController> {
                     title: controller.subjectName,
                     done: controller.watchedCount,
                     total: videos.length,
-                    emptyText: 'No videos in this subject yet',
+                    emptyText: 'No videos in this book yet',
                   ),
                   const SizedBox(height: 16),
                   for (final book in books) ...[

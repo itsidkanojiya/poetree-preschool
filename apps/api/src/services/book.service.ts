@@ -428,8 +428,15 @@ export async function subjectsForChild(studentId: string): Promise<SubjectForChi
     groups.set(key, group);
   }
 
+  // One book filed under no subject is shown as itself — "Rhymes Book" — not
+  // as "More books", which only makes sense for several.
+  const unfiled = groups.get('none');
+  if (unfiled && unfiled.bookCount === 1) {
+    unfiled.name = books.find((book) => !book.subject)?.name ?? unfiled.name;
+  }
+
   return [...groups.values()].sort((a, b) => {
-    // "More books" last; everything else in the publisher's order.
+    // Unfiled books last; everything else in the publisher's order.
     if (a.id === null) return 1;
     if (b.id === null) return -1;
     return (order.get(a.id) ?? 999) - (order.get(b.id) ?? 999);

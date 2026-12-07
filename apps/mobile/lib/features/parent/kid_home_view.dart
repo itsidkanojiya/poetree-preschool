@@ -9,12 +9,14 @@ import '../../core/widgets/art.dart';
 import '../../core/widgets/async_view.dart';
 import '../../core/widgets/kid_ui.dart';
 import '../../core/widgets/squish.dart';
+import '../announcements/announcements_view.dart';
 import '../games/games_hub_view.dart';
 import '../notifications/inbox_controller.dart';
 import '../tracing_module/tracing_module_views.dart';
 import 'child_controller.dart';
 import 'children_controller.dart';
 import 'parent_home_view.dart';
+import 'today_overview.dart';
 
 final _money = NumberFormat.currency(
   locale: 'en_IN',
@@ -129,6 +131,25 @@ class KidHome extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  // The day at a glance, each figure one tap from its page.
+                  TodayOverviewCard(
+                    overview: TodayOverview.from(
+                      today: DateTime.now(),
+                      days: attendance?.days ?? const [],
+                      pendingHomework: homeworkDue,
+                      notices: child.notices,
+                      feesDuePaise: due,
+                    ),
+                    onHomework: () => openParentPage(ParentPage.homework),
+                    onAttendance: () => openParentPage(ParentPage.attendance),
+                    onNotices: () => openParentPage(ParentPage.notices),
+                    onFees: () => openParentPage(ParentPage.fees),
+                    onNotice: (notice) => Get.to<void>(
+                      () =>
+                          AnnouncementDetailView(notice: notice, child: child),
+                    ),
+                  ),
+                  const SizedBox(height: 22),
                   // No separate 2D & 3D banner: a chapter's video is in its
                   // subject, with its pages and activities, under Subjects.
                   const _SectionTitle('Explore'),

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/letterforms/glyph_text.dart';
 import '../../../core/widgets/authed_image.dart';
+import '../../../core/widgets/kid_sky.dart';
 import '../../../core/widgets/sticker_text.dart';
 import '../activity_controller.dart';
 import '../activity_models.dart';
@@ -22,6 +23,21 @@ abstract final class StepInk {
   static const picked = Color(0xFF4C7FF0);
   static const pickedSoft = Color(0xFFDBEAFE);
   static const tile = Color(0xFFF1EFE9);
+
+  /// An idle tile: [tile] by day, the theme's raised surface at night — the
+  /// words and emoji on it take the theme's ink, so a pale tile would hide
+  /// them.
+  static Color tileOf(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark
+      ? Theme.of(context).colorScheme.surfaceContainerHighest
+      : tile;
+
+  /// A soft fill behind [accent]: the designer's [light] by day, a wash of
+  /// the accent at night.
+  static Color softOf(BuildContext context, Color accent, Color light) {
+    final palette = KidSkyPalette.of(context);
+    return palette.dark ? palette.wash(accent) : light;
+  }
 }
 
 /// How a tile looks right now.
@@ -77,10 +93,19 @@ class _PlayTileState extends State<PlayTile>
   @override
   Widget build(BuildContext context) {
     final (paper, edge) = switch (widget.look) {
-      TileLook.right => (StepInk.rightSoft, StepInk.right),
-      TileLook.wrong => (StepInk.oopsSoft, StepInk.oops),
-      TileLook.picked => (StepInk.pickedSoft, StepInk.picked),
-      TileLook.idle => (StepInk.tile, StepInk.tile),
+      TileLook.right => (
+        StepInk.softOf(context, StepInk.right, StepInk.rightSoft),
+        StepInk.right,
+      ),
+      TileLook.wrong => (
+        StepInk.softOf(context, StepInk.oops, StepInk.oopsSoft),
+        StepInk.oops,
+      ),
+      TileLook.picked => (
+        StepInk.softOf(context, StepInk.picked, StepInk.pickedSoft),
+        StepInk.picked,
+      ),
+      TileLook.idle => (StepInk.tileOf(context), StepInk.tileOf(context)),
     };
 
     return Semantics(
@@ -175,10 +200,12 @@ class MediaView extends StatelessWidget {
     if (media.imagePath != null) {
       child = AuthedImage(path: media.imagePath!, fit: BoxFit.contain);
       if (media.silhouette) {
-        // The picture's own shape, filled black: its shadow.
+        // The picture's own shape, filled black: its shadow. Grey at night,
+        // where a black shape would vanish into the dark tile.
+        final palette = KidSkyPalette.of(context);
         child = ColorFiltered(
-          colorFilter: const ColorFilter.mode(
-            Color(0xFF1F2937),
+          colorFilter: ColorFilter.mode(
+            palette.dark ? palette.quiet : const Color(0xFF1F2937),
             BlendMode.srcIn,
           ),
           child: child,

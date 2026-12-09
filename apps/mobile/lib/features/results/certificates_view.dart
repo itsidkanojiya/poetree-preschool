@@ -189,7 +189,9 @@ class _FilterChip extends StatelessWidget {
       button: true,
       selected: selected,
       child: Material(
-        color: selected ? const Color(0xFFF7A928) : Colors.white,
+        color: selected
+            ? const Color(0xFFF7A928)
+            : CertificateInk.cardOf(context),
         borderRadius: BorderRadius.circular(999),
         elevation: selected ? 2 : 0,
         shadowColor: const Color(0x55F7A928),
@@ -203,14 +205,16 @@ class _FilterChip extends StatelessWidget {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(999),
               border: Border.all(
-                color: selected ? Colors.transparent : CertificateInk.line,
+                color: selected
+                    ? Colors.transparent
+                    : CertificateInk.lineOf(context),
               ),
             ),
             child: Text(
               label,
               style: Theme.of(context).textTheme.titleSmall?.copyWith(
                 fontSize: 14,
-                color: selected ? Colors.white : CertificateInk.navy,
+                color: selected ? Colors.white : CertificateInk.navyOf(context),
                 fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
               ),
             ),
@@ -252,7 +256,7 @@ class _CertificateCard extends StatelessWidget {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.titleMedium?.copyWith(
-                      color: CertificateInk.navy,
+                      color: CertificateInk.navyOf(context),
                       fontWeight: FontWeight.w800,
                       height: 1.2,
                     ),
@@ -262,7 +266,7 @@ class _CertificateCard extends StatelessWidget {
                     Text(
                       date,
                       style: theme.textTheme.bodyMedium?.copyWith(
-                        color: CertificateInk.quiet,
+                        color: CertificateInk.quietOf(context),
                       ),
                     ),
                   ],
@@ -295,7 +299,7 @@ class CertificateThumb extends StatelessWidget {
       height: height,
       padding: const EdgeInsets.all(5),
       decoration: BoxDecoration(
-        color: kind.wash,
+        color: kind.washOf(context),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Container(
@@ -326,7 +330,7 @@ class _KindBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: kind.wash,
+        color: kind.washOf(context),
         borderRadius: BorderRadius.circular(999),
       ),
       child: Row(
@@ -337,7 +341,7 @@ class _KindBadge extends StatelessWidget {
           Text(
             kind.label,
             style: Theme.of(context).textTheme.labelLarge?.copyWith(
-              color: CertificateInk.navy,
+              color: CertificateInk.navyOf(context),
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -382,7 +386,7 @@ class _NoCertificates extends StatelessWidget {
                     'No certificates yet',
                     textAlign: TextAlign.center,
                     style: theme.textTheme.headlineSmall?.copyWith(
-                      color: CertificateInk.navy,
+                      color: CertificateInk.navyOf(context),
                       fontWeight: FontWeight.w800,
                     ),
                   ),
@@ -392,7 +396,7 @@ class _NoCertificates extends StatelessWidget {
                     'to keep, share and print.',
                     textAlign: TextAlign.center,
                     style: theme.textTheme.bodyLarge?.copyWith(
-                      color: CertificateInk.quiet,
+                      color: CertificateInk.quietOf(context),
                       height: 1.45,
                     ),
                   ),
@@ -423,18 +427,18 @@ class _Problem extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(
+              Icon(
                 Icons.cloud_off_rounded,
                 size: 40,
-                color: CertificateInk.quiet,
+                color: CertificateInk.quietOf(context),
               ),
               const SizedBox(height: 12),
               Text(
                 message,
                 textAlign: TextAlign.center,
-                style: Theme.of(
-                  context,
-                ).textTheme.bodyLarge?.copyWith(color: CertificateInk.navy),
+                style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                  color: CertificateInk.navyOf(context),
+                ),
               ),
               const SizedBox(height: 16),
               FilledButton(onPressed: onRetry, child: const Text('Try again')),

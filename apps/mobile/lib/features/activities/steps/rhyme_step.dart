@@ -152,7 +152,13 @@ class _Line extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           margin: const EdgeInsets.symmetric(vertical: 2),
           decoration: BoxDecoration(
-            color: lit ? const Color(0xFFFEF3C7) : Colors.transparent,
+            color: lit
+                ? StepInk.softOf(
+                    context,
+                    const Color(0xFFF59E0B),
+                    const Color(0xFFFEF3C7),
+                  )
+                : Colors.transparent,
             borderRadius: BorderRadius.circular(10),
           ),
           child: Text(
@@ -160,7 +166,10 @@ class _Line extends StatelessWidget {
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.titleMedium?.copyWith(
               fontWeight: lit ? FontWeight.w800 : FontWeight.w500,
-              color: lit ? StepInk.navy : null,
+              // Navy on the day highlight; the theme's own ink at night.
+              color: lit && Theme.of(context).brightness == Brightness.light
+                  ? StepInk.navy
+                  : null,
             ),
           ),
         ),

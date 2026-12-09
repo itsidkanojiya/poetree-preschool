@@ -8,8 +8,8 @@ import 'package:intl/intl.dart';
 import '../../core/api/api_service.dart';
 import '../../core/routes/app_pages.dart';
 import '../../core/theme/play_palette.dart';
-import '../../core/widgets/async_view.dart';
 import '../../core/widgets/authed_image.dart';
+import '../../core/widgets/kid_sky.dart';
 import '../../core/widgets/squish.dart';
 import 'gallery_video_view.dart';
 
@@ -161,36 +161,61 @@ class GalleryView extends GetView<GalleryController> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Gallery')),
-      body: Obx(
-        () => AsyncView(
-          isLoading: controller.isLoading.value,
-          error: controller.error.value,
-          isEmpty: controller.events.isEmpty,
-          onRetry: controller.load,
-          emptyTitle: 'No photos yet',
-          emptyMessage:
-              'Photos and videos from school events appear here once the school shares them.',
-          builder: (context) => RefreshIndicator(
+    // Drawn on the sky like Announcements and Attendance, so the gallery reads
+    // as the same app as the pages around it.
+    return KidSkyPage(
+      title: 'Gallery',
+      subtitle: 'Photos and videos from school events.',
+      badge: 'assets/announcements_settings_ui/star.svg',
+      badgeColour: const Color(0xFFF2508E),
+      child: Obx(() {
+        final events = controller.events.toList();
+        if (controller.isLoading.value && events.isEmpty) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        final error = controller.error.value;
+        if (error != null && events.isEmpty) {
+          return KidMessage(
+            icon: Icons.photo_library_rounded,
+            colour: const Color(0xFFF2508E),
+            title: 'Could not load the gallery',
+            text: error,
+            action: 'Try again',
+            onAction: controller.load,
+          );
+        }
+        if (events.isEmpty) {
+          return RefreshIndicator(
             onRefresh: controller.load,
-            child: GridView.builder(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                mainAxisSpacing: 16,
-                crossAxisSpacing: 14,
-                childAspectRatio: 0.8,
-              ),
-              itemCount: controller.events.length,
-              itemBuilder: (context, index) => _EventTile(
-                event: controller.events[index],
-                studentId: controller.studentId,
-              ),
+            child: const KidMessage(
+              icon: Icons.photo_library_rounded,
+              colour: Color(0xFFF2508E),
+              title: 'No photos yet',
+              text:
+                  'Photos and videos from school events appear here once the '
+                  'school shares them.',
+            ),
+          );
+        }
+        return RefreshIndicator(
+          onRefresh: controller.load,
+          child: GridView.builder(
+            // Room at the bottom so the last tiles scroll clear of the grass.
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 120),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              mainAxisSpacing: 16,
+              crossAxisSpacing: 14,
+              childAspectRatio: 0.8,
+            ),
+            itemCount: events.length,
+            itemBuilder: (context, index) => _EventTile(
+              event: events[index],
+              studentId: controller.studentId,
             ),
           ),
-        ),
-      ),
+        );
+      }),
     );
   }
 }
@@ -205,6 +230,9 @@ class _EventTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final tone = toneFor(event.name);
+    // At night a dark card with light words; by day the event's own pastel.
+    final palette = KidSkyPalette.of(context);
+    final words = palette.dark ? palette.ink : tone.deep;
 
     return Squish(
       onTap: () => Get.toNamed<void>(
@@ -217,8 +245,9 @@ class _EventTile extends StatelessWidget {
       ),
       child: Container(
         decoration: BoxDecoration(
-          color: tone.wash,
+          color: palette.dark ? palette.card : tone.wash,
           borderRadius: BorderRadius.circular(22),
+          border: palette.dark ? Border.all(color: palette.line) : null,
           boxShadow: [
             BoxShadow(
               color: tone.deep.withValues(alpha: 0.14),
@@ -298,14 +327,14 @@ class _EventTile extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w800,
-                      color: tone.deep,
+                      color: words,
                     ),
                   ),
                   if (event.dateLabel != null)
                     Text(
                       event.dateLabel!,
                       style: theme.textTheme.bodySmall?.copyWith(
-                        color: tone.deep,
+                        color: palette.dark ? palette.quiet : tone.deep,
                       ),
                     ),
                 ],

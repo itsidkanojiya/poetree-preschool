@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../core/letterforms/letterforms.dart';
+import '../../core/widgets/kid_sky.dart';
 
 import '../activities/activity_controller.dart';
 import '../activities/activity_models.dart';
@@ -234,8 +235,8 @@ class _TraceHeader extends StatelessWidget {
                   alignment: Alignment.centerLeft,
                   child: Text(
                     title,
-                    style: const TextStyle(
-                      color: TraceInk.navy,
+                    style: TextStyle(
+                      color: TraceInk.heading(context),
                       fontSize: 26,
                       fontWeight: FontWeight.w900,
                     ),
@@ -253,13 +254,13 @@ class _TraceHeader extends StatelessWidget {
                   vertical: 6,
                 ),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: KidSkyPalette.of(context).card,
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: Text(
                   position,
-                  style: const TextStyle(
-                    color: TraceInk.navy,
+                  style: TextStyle(
+                    color: TraceInk.heading(context),
                     fontSize: 14,
                     fontWeight: FontWeight.w900,
                   ),

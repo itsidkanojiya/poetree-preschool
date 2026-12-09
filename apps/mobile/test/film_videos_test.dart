@@ -7,6 +7,7 @@ import 'package:get/get.dart';
 import 'package:poetree_school/core/api/api_client.dart';
 import 'package:poetree_school/core/api/api_service.dart';
 import 'package:poetree_school/features/animation/film_controllers.dart';
+import 'package:poetree_school/features/animation/film_player_view.dart';
 import 'package:poetree_school/features/animation/film_videos_view.dart';
 
 /// 2D & 3D Animation: a video in a subject's list opens its chapter — the
@@ -103,11 +104,14 @@ class _Api implements HttpClientAdapter {
 void main() {
   tearDown(Get.reset);
 
-  testWidgets('a video opens its chapter: video, pages, then activities', (
+  testWidgets('a video opens its chapter: the video, its pages, activities', (
     tester,
   ) async {
     await tester.binding.setSurfaceSize(const Size(400, 1400));
     addTearDown(() => tester.binding.setSurfaceSize(null));
+    // No YouTube page in a test: the player draws an empty frame instead.
+    FilmPlayerView.useWebView = false;
+    addTearDown(() => FilmPlayerView.useWebView = true);
 
     final api = _Api();
     Get.put<ApiService>(
@@ -135,6 +139,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
     }
 
+    // The chapter opens on its video, with the rest right under it.
+    expect(find.byType(FilmPlayerView), findsOneWidget);
     expect(find.text('Video watched'), findsOneWidget);
     expect(find.text('Read the pages'), findsOneWidget);
     expect(find.text('Circles'), findsOneWidget);

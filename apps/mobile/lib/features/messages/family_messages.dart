@@ -6,6 +6,7 @@ import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/api/api_service.dart';
+import '../../core/widgets/kid_sky.dart';
 import '../../core/widgets/squish.dart';
 
 /// Messages from the school to one family — "please pay the fees", "about
@@ -242,47 +243,68 @@ class FamilyMessageView extends StatelessWidget {
     final when = message.createdAt == null
         ? ''
         : DateFormat('d MMM, h:mm a').format(message.createdAt!.toLocal());
-    return Scaffold(
-      appBar: AppBar(title: const Text('Message from school')),
-      body: ListView(
-        padding: const EdgeInsets.all(20),
+    final palette = KidSkyPalette.of(context);
+    const red = Color(0xFFE5484D);
+    // On the sky with the rest of the family's pages, in one card.
+    return KidSkyPage(
+      title: 'Message from school',
+      subtitle: message.studentName.isEmpty
+          ? null
+          : 'About ${message.studentName}',
+      badge: 'assets/announcements_settings_ui/megaphone.svg',
+      badgeColour: red,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 120),
         children: [
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-              decoration: BoxDecoration(
-                color: const Color(0xFFFDE8E9),
-                borderRadius: BorderRadius.circular(99),
-              ),
-              child: Text(
-                message.kindLabel,
-                style: const TextStyle(
-                  color: Color(0xFFB42318),
-                  fontWeight: FontWeight.w800,
+          KidCard(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: palette.wash(red),
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                  child: Text(
+                    message.kindLabel,
+                    style: TextStyle(
+                      color: palette.dark
+                          ? const Color(0xFFFF9C9F)
+                          : const Color(0xFFB42318),
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
                 ),
-              ),
+                const SizedBox(height: 14),
+                Text(
+                  message.senderName,
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    color: palette.ink,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                if (when.isNotEmpty)
+                  Text(
+                    when,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: palette.quiet,
+                    ),
+                  ),
+                const SizedBox(height: 16),
+                Text(
+                  message.body,
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    color: palette.ink,
+                  ),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 14),
-          Text(
-            message.senderName,
-            style: theme.textTheme.titleLarge?.copyWith(
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          Text(
-            [
-              if (message.studentName.isNotEmpty)
-                'About ${message.studentName}',
-              if (when.isNotEmpty) when,
-            ].join(' · '),
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.outline,
-            ),
-          ),
-          const SizedBox(height: 18),
-          Text(message.body, style: theme.textTheme.bodyLarge),
         ],
       ),
     );

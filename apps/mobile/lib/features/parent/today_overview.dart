@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/kid_sky.dart';
 import '../../core/widgets/squish.dart';
 import '../fees/fee_models.dart';
 import 'child_controller.dart';
@@ -200,6 +201,10 @@ class _Tile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final figure = value;
+    // By day the tile's own pastel and navy words; at night a wash of its
+    // colour with light words, like the rest of a dark app.
+    final palette = KidSkyPalette.of(context);
+    final ink = palette.dark ? palette.ink : const Color(0xFF1E2230);
     return Semantics(
       container: true,
       button: true,
@@ -211,7 +216,7 @@ class _Tile extends StatelessWidget {
           constraints: const BoxConstraints(minHeight: 112),
           padding: const EdgeInsets.fromLTRB(6, 10, 6, 10),
           decoration: BoxDecoration(
-            color: wash,
+            color: palette.dark ? palette.wash(tone) : wash,
             borderRadius: BorderRadius.circular(18),
           ),
           child: Column(
@@ -227,7 +232,7 @@ class _Tile extends StatelessWidget {
                     maxLines: 1,
                     style: theme.textTheme.titleLarge?.copyWith(
                       fontWeight: FontWeight.w900,
-                      color: const Color(0xFF1E2230),
+                      color: ink,
                     ),
                   ),
                 )
@@ -243,14 +248,16 @@ class _Tile extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.labelMedium?.copyWith(
                   fontWeight: FontWeight.w800,
-                  color: const Color(0xFF1E2230),
+                  color: ink,
                 ),
               ),
               const SizedBox(height: 4),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.85),
+                  color: palette.dark
+                      ? palette.card
+                      : Colors.white.withValues(alpha: 0.85),
                   borderRadius: BorderRadius.circular(99),
                 ),
                 child: Text(
@@ -281,6 +288,7 @@ class _LatestNotice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = KidSkyPalette.of(context);
     return Semantics(
       container: true,
       button: true,
@@ -291,7 +299,9 @@ class _LatestNotice extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
           decoration: BoxDecoration(
-            color: const Color(0xFFF1ECFF),
+            color: palette.dark
+                ? palette.wash(const Color(0xFF7B5CF0))
+                : const Color(0xFFF1ECFF),
             borderRadius: BorderRadius.circular(18),
           ),
           child: Row(
@@ -310,7 +320,9 @@ class _LatestNotice extends StatelessWidget {
                       'Latest school notice',
                       style: theme.textTheme.labelMedium?.copyWith(
                         fontWeight: FontWeight.w800,
-                        color: const Color(0xFF5B3FD0),
+                        color: palette.dark
+                            ? const Color(0xFFB9A8FF)
+                            : const Color(0xFF5B3FD0),
                       ),
                     ),
                     Text(
@@ -319,7 +331,9 @@ class _LatestNotice extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodyMedium?.copyWith(
                         fontWeight: FontWeight.w600,
-                        color: const Color(0xFF1E2230),
+                        color: palette.dark
+                            ? palette.ink
+                            : const Color(0xFF1E2230),
                       ),
                     ),
                   ],

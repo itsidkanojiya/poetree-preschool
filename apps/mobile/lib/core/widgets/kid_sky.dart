@@ -92,6 +92,7 @@ class KidSkyPage extends StatelessWidget {
     this.badgeColour = const Color(0xFFF7A928),
     this.backIcon = 'assets/announcements_settings_ui/back.svg',
     this.showChild = true,
+    this.floatingActionButton,
     super.key,
   });
 
@@ -108,6 +109,9 @@ class KidSkyPage extends StatelessWidget {
   /// The waving child. Off on a page that draws its own picture.
   final bool showChild;
 
+  /// The page's one main action, where it has one: a teacher's "Post".
+  final Widget? floatingActionButton;
+
   @override
   Widget build(BuildContext context) {
     final palette = KidSkyPalette.of(context);
@@ -115,6 +119,7 @@ class KidSkyPage extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: palette.skyBottom,
+      floatingActionButton: floatingActionButton,
       body: Stack(
         children: [
           Positioned.fill(
@@ -374,6 +379,106 @@ class KidCard extends StatelessWidget {
           child: Padding(padding: padding, child: child),
         ),
       ),
+    );
+  }
+}
+
+/// Nothing to show yet, or something went wrong: a card with a picture, a
+/// title, a line on what will appear here and, when there is one, a way on.
+/// The same card on every page drawn on the sky, so an empty Homework reads
+/// like an empty Announcements.
+class KidMessage extends StatelessWidget {
+  const KidMessage({
+    required this.icon,
+    required this.title,
+    required this.text,
+    this.colour = const Color(0xFF7A5AF8),
+    this.action,
+    this.onAction,
+    super.key,
+  });
+
+  final IconData icon;
+
+  /// The picture's colour: each page its own.
+  final Color colour;
+  final String title;
+  final String text;
+  final String? action;
+  final Future<void> Function()? onAction;
+
+  static const _stars = [
+    (-0.62, -0.62, 22.0, Color(0xFFFFC83D)),
+    (0.62, -0.78, 16.0, Color(0xFFFFC83D)),
+    (0.72, 0.5, 20.0, Color(0xFFFFC83D)),
+    (-0.72, 0.5, 14.0, Color(0xFF7DD3FC)),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = KidSkyPalette.of(context);
+    final theme = Theme.of(context);
+    // Scrollable, so a pull-to-refresh around it still works.
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(24, 24, 24, 120),
+      children: [
+        KidCard(
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 22),
+          child: Column(
+            children: [
+              ExcludeSemantics(
+                child: SizedBox(
+                  height: 140,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      Container(
+                        width: 118,
+                        height: 118,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: palette.wash(colour),
+                        ),
+                      ),
+                      Icon(icon, color: colour, size: 64),
+                      for (final (x, y, size, star) in _stars)
+                        Align(
+                          alignment: Alignment(x, y),
+                          child: KidIconArt(
+                            'assets/announcements_settings_ui/star.svg',
+                            colour: star,
+                            size: size,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              Text(
+                title,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.titleLarge?.copyWith(
+                  color: palette.ink,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                text,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  color: palette.quiet,
+                ),
+              ),
+              if (action != null && onAction != null) ...[
+                const SizedBox(height: 16),
+                FilledButton(onPressed: onAction, child: Text(action!)),
+              ],
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

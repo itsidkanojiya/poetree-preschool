@@ -209,6 +209,7 @@ class _Body extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tone = FeeTone.of(context);
     final entries = account.live(yearId);
     final showPlan =
         choice != null &&
@@ -268,7 +269,7 @@ class _Body extends StatelessWidget {
                 'Fee Installments',
                 style: Theme.of(context).textTheme.titleLarge?.copyWith(
                   fontWeight: FontWeight.w800,
-                  color: FeeInk.ink,
+                  color: tone.ink,
                 ),
               ),
             ),
@@ -308,12 +309,16 @@ class _OutstandingCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tone = FeeTone.of(context);
     return FeeCard(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 22),
-      gradient: const LinearGradient(
+      gradient: LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        colors: [Color(0xFFFFF4EA), Color(0xFFFFEEF0)],
+        colors: [
+          tone.tint(FeeInk.amber, const Color(0xFFFFF4EA)),
+          tone.tint(FeeInk.rose, const Color(0xFFFFEEF0)),
+        ],
       ),
       child: Row(
         children: [
@@ -332,7 +337,7 @@ class _OutstandingCard extends StatelessWidget {
                   'Outstanding Amount',
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w700,
-                    color: FeeInk.ink,
+                    color: tone.ink,
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -341,10 +346,10 @@ class _OutstandingCard extends StatelessWidget {
                   alignment: Alignment.centerLeft,
                   child: Text(
                     rupees(amount),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 36,
                       fontWeight: FontWeight.w800,
-                      color: FeeInk.ink,
+                      color: tone.ink,
                       height: 1.15,
                     ),
                   ),
@@ -377,9 +382,10 @@ class _SummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tone = FeeTone.of(context);
     return FeeCard(
       padding: const EdgeInsets.all(14),
-      color: wash,
+      color: FeeTone.of(context).tint(color, wash),
       child: Row(
         children: [
           FeeIconTile(icon: icon, color: color, soft: soft, size: 46),
@@ -392,17 +398,17 @@ class _SummaryCard extends StatelessWidget {
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 13, color: FeeInk.muted),
+                  style: TextStyle(fontSize: 13, color: tone.muted),
                 ),
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
                   child: Text(
                     rupees(amount),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w800,
-                      color: FeeInk.ink,
+                      color: tone.ink,
                     ),
                   ),
                 ),
@@ -424,6 +430,7 @@ class _PlanCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tone = FeeTone.of(context);
     final chosen = choice.currentPlanName;
     return Semantics(
       button: chosen == null,
@@ -431,7 +438,7 @@ class _PlanCard extends StatelessWidget {
         onTap: chosen == null ? () => unawaited(onOpen()) : null,
         child: FeeCard(
           padding: const EdgeInsets.all(14),
-          color: const Color(0xFFF6F2FF),
+          color: tone.tint(FeeInk.violet, const Color(0xFFF6F2FF)),
           child: Row(
             children: [
               const FeeIconTile(
@@ -449,10 +456,10 @@ class _PlanCard extends StatelessWidget {
                       chosen == null
                           ? 'Choose an installment plan'
                           : '$chosen installment plan',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w800,
-                        color: FeeInk.ink,
+                        color: tone.ink,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -460,10 +467,7 @@ class _PlanCard extends StatelessWidget {
                       chosen == null
                           ? 'Pay ${choice.academicYearName} fees at once or in parts — the school’s options'
                           : 'For ${choice.academicYearName}. To change it, please contact the school office.',
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        color: FeeInk.muted,
-                      ),
+                      style: TextStyle(fontSize: 12.5, color: tone.muted),
                     ),
                   ],
                 ),
@@ -493,6 +497,7 @@ class _YearPicker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tone = FeeTone.of(context);
     final label = selected == null
         ? 'All Years'
         : years.firstWhereOrNull((y) => y.id == selected)?.name ?? 'All Years';
@@ -507,27 +512,25 @@ class _YearPicker extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: tone.card,
           borderRadius: BorderRadius.circular(99),
-          border: Border.all(color: const Color(0xFFD9E2FA)),
+          border: Border.all(
+            color: tone.dark ? tone.line : const Color(0xFFD9E2FA),
+          ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
               label,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
-                color: Color(0xFF2747C8),
+                color: tone.link,
               ),
             ),
             const SizedBox(width: 6),
-            const Icon(
-              Icons.keyboard_arrow_down_rounded,
-              size: 20,
-              color: Color(0xFF2747C8),
-            ),
+            Icon(Icons.keyboard_arrow_down_rounded, size: 20, color: tone.link),
           ],
         ),
       ),
@@ -559,6 +562,7 @@ class _TimelineRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tone = FeeTone.of(context);
     final pressing =
         entry.state.pressing || entry.state == InstallmentState.partial;
     final paid = entry.state == InstallmentState.paid;
@@ -582,7 +586,10 @@ class _TimelineRow extends StatelessWidget {
                   top: first ? 40 : 0,
                   bottom: last ? null : 0,
                   height: last ? 40 : null,
-                  child: Container(width: 2, color: const Color(0xFFDDE3F0)),
+                  child: Container(
+                    width: 2,
+                    color: tone.dark ? tone.line : const Color(0xFFDDE3F0),
+                  ),
                 ),
                 if (paid)
                   Container(
@@ -603,11 +610,13 @@ class _TimelineRow extends StatelessWidget {
                     width: pressing ? 20 : 16,
                     height: pressing ? 20 : 16,
                     decoration: BoxDecoration(
-                      color: pressing ? FeeInk.rose : Colors.white,
+                      color: pressing ? FeeInk.rose : tone.card,
                       shape: BoxShape.circle,
                       border: Border.all(
                         color: pressing
-                            ? const Color(0xFFFFD0D8)
+                            ? tone.soft(FeeInk.rose, const Color(0xFFFFD0D8))
+                            : tone.dark
+                            ? tone.muted
                             : const Color(0xFFC9D0E0),
                         width: pressing ? 4 : 2.5,
                       ),
@@ -638,10 +647,10 @@ class _TimelineRow extends StatelessWidget {
                                 entry.periodLabel,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w800,
-                                  color: FeeInk.ink,
+                                  color: tone.ink,
                                 ),
                               ),
                               const SizedBox(height: 3),
@@ -651,9 +660,9 @@ class _TimelineRow extends StatelessWidget {
                                     : 'Due ${feeDate(entry.dueDate)}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 13,
-                                  color: FeeInk.muted,
+                                  color: tone.muted,
                                 ),
                               ),
                               if (waiting) ...[
@@ -700,10 +709,10 @@ class _TimelineRow extends StatelessWidget {
                           children: [
                             Text(
                               rupees(entry.netInPaise),
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w800,
-                                color: FeeInk.ink,
+                                color: tone.ink,
                               ),
                             ),
                             const SizedBox(height: 4),
@@ -770,9 +779,10 @@ class _PayInFullCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tone = FeeTone.of(context);
     return FeeCard(
       padding: const EdgeInsets.all(14),
-      color: const Color(0xFFF1FBF5),
+      color: tone.tint(FeeInk.mint, const Color(0xFFF1FBF5)),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -789,16 +799,16 @@ class _PayInFullCard extends StatelessWidget {
               children: [
                 Text(
                   'Save ${rupees(info.payInFullDiscountInPaise)}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w800,
-                    color: FeeInk.ink,
+                    color: tone.ink,
                   ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   'Pay ${rupees(info.payInFullInPaise)} at once',
-                  style: const TextStyle(fontSize: 12.5, color: FeeInk.muted),
+                  style: TextStyle(fontSize: 12.5, color: tone.muted),
                 ),
                 const SizedBox(height: 8),
                 SizedBox(
@@ -843,7 +853,8 @@ class _NoFees extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const FeeCard(
+    final tone = FeeTone.of(context);
+    return FeeCard(
       child: Row(
         children: [
           FeeIconTile(icon: 'invoice', color: FeeInk.sky, soft: FeeInk.skySoft),
@@ -851,7 +862,7 @@ class _NoFees extends StatelessWidget {
           Expanded(
             child: Text(
               'No fees billed yet. They will appear here once the school issues them.',
-              style: TextStyle(fontSize: 13.5, color: FeeInk.muted),
+              style: TextStyle(fontSize: 13.5, color: tone.muted),
             ),
           ),
         ],
@@ -866,14 +877,18 @@ class _StayOnTrack extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tone = FeeTone.of(context);
     return Container(
       height: 150,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(24),
-        gradient: const LinearGradient(
+        gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFFE2F1FF), Color(0xFFEFF7FF)],
+          colors: [
+            tone.tint(FeeInk.sky, const Color(0xFFE2F1FF)),
+            tone.tint(FeeInk.sky, const Color(0xFFEFF7FF)),
+          ],
         ),
         boxShadow: FeeInk.lift(),
       ),
@@ -893,7 +908,7 @@ class _StayOnTrack extends StatelessWidget {
               const Positioned(right: 4, top: 26, child: _Coin()),
             ],
           ),
-          const Expanded(
+          Expanded(
             child: Padding(
               padding: EdgeInsets.fromLTRB(6, 0, 16, 0),
               child: Column(
@@ -905,13 +920,13 @@ class _StayOnTrack extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 22,
                       fontWeight: FontWeight.w800,
-                      color: FeeInk.ink,
+                      color: tone.ink,
                     ),
                   ),
                   SizedBox(height: 6),
                   Text(
                     'Pay your fees on time to ensure uninterrupted learning.',
-                    style: TextStyle(fontSize: 13.5, color: Color(0xFF2747C8)),
+                    style: TextStyle(fontSize: 13.5, color: tone.link),
                   ),
                 ],
               ),

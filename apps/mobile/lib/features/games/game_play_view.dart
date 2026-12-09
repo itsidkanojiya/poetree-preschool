@@ -7,6 +7,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:get/get.dart';
 
 import '../../core/assets/app_assets.dart';
+import '../../core/widgets/kid_sky.dart';
 import '../tracing/trace_lessons.dart';
 import '../tracing_module/tracing_ui.dart';
 import 'game_content.dart';
@@ -80,11 +81,17 @@ class _GamePlayViewState extends State<GamePlayView> {
         body: Stack(
           children: [
             const Positioned.fill(child: TracingSky()),
-            const Positioned(
+            Positioned(
               left: 0,
               right: 0,
               bottom: 0,
-              child: IgnorePointer(child: TracingHills(height: 90)),
+              // Dimmed at night, as on the other sky pages.
+              child: IgnorePointer(
+                child: Opacity(
+                  opacity: KidSkyPalette.of(context).dark ? 0.45 : 1,
+                  child: const TracingHills(height: 90),
+                ),
+              ),
             ),
             SafeArea(child: Obx(_body)),
           ],
@@ -98,15 +105,15 @@ class _GamePlayViewState extends State<GamePlayView> {
       return Column(
         children: [
           _Header(title: c.game.name, onBack: _leave, onSpeak: null),
-          const Expanded(
+          Expanded(
             child: Center(
               child: Padding(
-                padding: EdgeInsets.all(24),
+                padding: const EdgeInsets.all(24),
                 child: Text(
                   'There is nothing to play in this language yet.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    color: GameInk.navy,
+                    color: GameInk.text(context),
                     fontSize: 18,
                     fontWeight: FontWeight.w700,
                   ),
@@ -158,8 +165,8 @@ class _GamePlayViewState extends State<GamePlayView> {
                   const SizedBox(width: 10),
                   Text(
                     '${c.index.value + 1} / ${c.total}',
-                    style: const TextStyle(
-                      color: GameInk.navy,
+                    style: TextStyle(
+                      color: GameInk.text(context),
                       fontSize: 15,
                       fontWeight: FontWeight.w900,
                     ),
@@ -225,8 +232,8 @@ class _GamePlayViewState extends State<GamePlayView> {
           Text(
             q.prompt,
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: GameInk.navy,
+            style: TextStyle(
+              color: GameInk.text(context),
               fontSize: 21,
               fontWeight: FontWeight.w900,
               height: 1.2,
@@ -382,7 +389,9 @@ class _GamePlayViewState extends State<GamePlayView> {
         width: double.infinity,
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.85),
+          color: KidSkyPalette.of(context).dark
+              ? KidSkyPalette.of(context).card
+              : Colors.white.withValues(alpha: 0.85),
           borderRadius: BorderRadius.circular(26),
         ),
         child: FittedBox(
@@ -417,9 +426,14 @@ class _GamePlayViewState extends State<GamePlayView> {
         height: 120,
         padding: const EdgeInsets.all(22),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: KidSkyPalette.of(context).card,
           shape: BoxShape.circle,
-          border: Border.all(color: const Color(0xFFCFE0FF), width: 6),
+          border: Border.all(
+            color: KidSkyPalette.of(context).dark
+                ? const Color(0xFF2F6FED).withValues(alpha: 0.45)
+                : const Color(0xFFCFE0FF),
+            width: 6,
+          ),
           boxShadow: [
             BoxShadow(
               color: const Color(0xFF2F6FED).withValues(alpha: 0.25),
@@ -459,8 +473,8 @@ class _Header extends StatelessWidget {
               alignment: Alignment.centerLeft,
               child: Text(
                 title,
-                style: const TextStyle(
-                  color: GameInk.navy,
+                style: TextStyle(
+                  color: GameInk.text(context),
                   fontSize: 24,
                   fontWeight: FontWeight.w900,
                 ),
@@ -487,19 +501,19 @@ class _LeaveSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
+      decoration: BoxDecoration(
+        color: KidSkyPalette.of(context).card,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
       ),
       child: SafeArea(
         top: false,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text(
+            Text(
               'Stop playing?',
               style: TextStyle(
-                color: GameInk.navy,
+                color: GameInk.text(context),
                 fontSize: 24,
                 fontWeight: FontWeight.w900,
               ),
@@ -528,12 +542,12 @@ class _LeaveSheet extends StatelessWidget {
               height: 52,
               child: TextButton(
                 onPressed: () => Navigator.of(context).pop(true),
-                child: const Text(
+                child: Text(
                   'Stop',
                   style: TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.w800,
-                    color: GameInk.soft,
+                    color: GameInk.quiet(context),
                   ),
                 ),
               ),

@@ -93,9 +93,10 @@ class _Body extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tone = FeeTone.of(context);
     final heading = Theme.of(context).textTheme.titleLarge?.copyWith(
       fontWeight: FontWeight.w800,
-      color: FeeInk.ink,
+      color: tone.ink,
     );
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
@@ -130,14 +131,18 @@ class _TopCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tone = FeeTone.of(context);
     final plan = detail.planName != null && detail.planPosition != null
         ? '${detail.planPosition} of ${detail.planCount} · ${detail.planName}'
         : null;
     return FeeCard(
-      gradient: const LinearGradient(
+      gradient: LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        colors: [Color(0xFFFFF4EA), Color(0xFFF7EEFF)],
+        colors: [
+          tone.tint(FeeInk.amber, const Color(0xFFFFF4EA)),
+          tone.tint(FeeInk.violet, const Color(0xFFF7EEFF)),
+        ],
       ),
       child: Row(
         children: [
@@ -156,29 +161,29 @@ class _TopCard extends StatelessWidget {
                   '${detail.periodLabel} Fee',
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 22,
                     fontWeight: FontWeight.w800,
-                    color: FeeInk.ink,
+                    color: tone.ink,
                   ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   detail.invoiceNo,
-                  style: const TextStyle(fontSize: 14, color: FeeInk.muted),
+                  style: TextStyle(fontSize: 14, color: tone.muted),
                 ),
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
                   child: Text(
                     'Due on ${feeDate(detail.dueDate)}',
-                    style: const TextStyle(fontSize: 14, color: FeeInk.muted),
+                    style: TextStyle(fontSize: 14, color: tone.muted),
                   ),
                 ),
                 if (plan != null)
                   Text(
                     plan,
-                    style: const TextStyle(fontSize: 12.5, color: FeeInk.muted),
+                    style: TextStyle(fontSize: 12.5, color: tone.muted),
                   ),
               ],
             ),
@@ -205,19 +210,20 @@ class _AmountDetails extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tone = FeeTone.of(context);
     return FeeCard(
       padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Padding(
+          Padding(
             padding: EdgeInsets.only(left: 6),
             child: Text(
               'Amount Details',
               style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.w800,
-                color: FeeInk.ink,
+                color: tone.ink,
               ),
             ),
           ),
@@ -225,14 +231,14 @@ class _AmountDetails extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: tone.card,
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: FeeInk.line),
+              border: Border.all(color: tone.line),
             ),
             child: Column(
               children: [
                 for (final (index, line) in detail.lines.indexed) ...[
-                  if (index > 0) const Divider(height: 1, color: FeeInk.line),
+                  if (index > 0) Divider(height: 1, color: tone.line),
                   _Line(
                     label: line.description,
                     amount: rupees(line.amountInPaise),
@@ -252,22 +258,22 @@ class _AmountDetails extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
             child: Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: Text(
                     'Total Amount',
                     style: TextStyle(
                       fontSize: 17,
                       fontWeight: FontWeight.w800,
-                      color: FeeInk.ink,
+                      color: tone.ink,
                     ),
                   ),
                 ),
                 Text(
                   rupees(detail.netInPaise),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 22,
                     fontWeight: FontWeight.w800,
-                    color: FeeInk.ink,
+                    color: tone.ink,
                   ),
                 ),
               ],
@@ -308,9 +314,10 @@ class _Line extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tone = FeeTone.of(context);
     final color = quiet
         ? const Color(0xFF16A34A)
-        : (strong ? FeeInk.ink : const Color(0xFF4A5180));
+        : (strong ? tone.ink : tone.body);
     return Padding(
       padding: EdgeInsets.symmetric(
         horizontal: inset,
@@ -333,7 +340,7 @@ class _Line extends StatelessWidget {
             style: TextStyle(
               fontSize: quiet ? 13 : 15,
               fontWeight: FontWeight.w800,
-              color: quiet ? color : FeeInk.ink,
+              color: quiet ? color : tone.ink,
             ),
           ),
         ],
@@ -349,6 +356,7 @@ class _DownloadRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tone = FeeTone.of(context);
     return Semantics(
       button: true,
       label: 'Download invoice as PDF',
@@ -363,11 +371,13 @@ class _DownloadRow extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           decoration: BoxDecoration(
-            color: const Color(0xFFF4F7FF),
+            color: tone.tint(FeeInk.sky, const Color(0xFFF4F7FF)),
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: const Color(0xFFDCE4F8)),
+            border: Border.all(
+              color: tone.dark ? tone.line : const Color(0xFFDCE4F8),
+            ),
           ),
-          child: const Row(
+          child: Row(
             children: [
               FeeIconTile(
                 icon: 'invoice',
@@ -382,7 +392,7 @@ class _DownloadRow extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
-                    color: FeeInk.ink,
+                    color: tone.ink,
                   ),
                 ),
               ),
@@ -402,13 +412,14 @@ class _PaymentRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tone = FeeTone.of(context);
     return FeeCard(
       padding: const EdgeInsets.all(14),
       child: Row(
         children: [
           FeeIconTile(
             icon: payment.refunded ? 'history' : 'check',
-            color: payment.refunded ? FeeInk.muted : const Color(0xFF16A34A),
+            color: payment.refunded ? tone.muted : const Color(0xFF16A34A),
             soft: payment.refunded
                 ? const Color(0xFFEDEFF5)
                 : const Color(0xFFDCFCE7),
@@ -421,10 +432,10 @@ class _PaymentRow extends StatelessWidget {
               children: [
                 Text(
                   payment.receiptNo,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w800,
-                    color: FeeInk.ink,
+                    color: tone.ink,
                   ),
                 ),
                 Text(
@@ -435,7 +446,7 @@ class _PaymentRow extends StatelessWidget {
                   ].join(' · '),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 12.5, color: FeeInk.muted),
+                  style: TextStyle(fontSize: 12.5, color: tone.muted),
                 ),
               ],
             ),
@@ -446,16 +457,16 @@ class _PaymentRow extends StatelessWidget {
             children: [
               Text(
                 rupees(payment.amountInPaise),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w800,
-                  color: FeeInk.ink,
+                  color: tone.ink,
                 ),
               ),
               if (payment.refunded)
-                const Text(
+                Text(
                   'Refunded',
-                  style: TextStyle(fontSize: 12, color: FeeInk.muted),
+                  style: TextStyle(fontSize: 12, color: tone.muted),
                 ),
             ],
           ),
@@ -471,12 +482,15 @@ class _NoPayments extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tone = FeeTone.of(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 34),
       decoration: BoxDecoration(
-        color: const Color(0xFFF1F4FD),
+        color: tone.tint(FeeInk.sky, const Color(0xFFF1F4FD)),
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: const Color(0xFFE3E8F6)),
+        border: Border.all(
+          color: tone.dark ? tone.line : const Color(0xFFE3E8F6),
+        ),
       ),
       child: Row(
         children: [
@@ -487,7 +501,10 @@ class _NoPayments extends StatelessWidget {
                 width: 72,
                 height: 84,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFDCE6FF),
+                  color: tone.soft(
+                    const Color(0xFF5B7BE8),
+                    const Color(0xFFDCE6FF),
+                  ),
                   borderRadius: BorderRadius.circular(14),
                 ),
                 alignment: Alignment.center,
@@ -502,21 +519,17 @@ class _NoPayments extends StatelessWidget {
                 bottom: -10,
                 child: Container(
                   padding: const EdgeInsets.all(6),
-                  decoration: const BoxDecoration(
-                    color: Colors.white,
+                  decoration: BoxDecoration(
+                    color: tone.card,
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(
-                    Icons.search_rounded,
-                    size: 30,
-                    color: Color(0xFF2747C8),
-                  ),
+                  child: Icon(Icons.search_rounded, size: 30, color: tone.link),
                 ),
               ),
             ],
           ),
           const SizedBox(width: 28),
-          const Expanded(
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -525,13 +538,13 @@ class _NoPayments extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
-                    color: FeeInk.ink,
+                    color: tone.ink,
                   ),
                 ),
                 SizedBox(height: 4),
                 Text(
                   'Your payment history will appear here after you make a payment.',
-                  style: TextStyle(fontSize: 13.5, color: Color(0xFF4A5180)),
+                  style: TextStyle(fontSize: 13.5, color: tone.body),
                 ),
               ],
             ),

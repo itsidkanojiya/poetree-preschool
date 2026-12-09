@@ -98,6 +98,7 @@ class _FeePlanViewState extends State<FeePlanView> {
 
   @override
   Widget build(BuildContext context) {
+    final tone = FeeTone.of(context);
     final choice = _choice;
     return Scaffold(
       body: FeeBackdrop(
@@ -115,26 +116,20 @@ class _FeePlanViewState extends State<FeePlanView> {
                       'Choose how to pay',
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(
                         fontWeight: FontWeight.w800,
-                        color: FeeInk.ink,
+                        color: tone.ink,
                       ),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       'The plans the school offers ${widget.childName}’s class${choice.academicYearName.isEmpty ? '' : ' for ${choice.academicYearName}'}.',
-                      style: const TextStyle(
-                        fontSize: 13.5,
-                        color: FeeInk.muted,
-                      ),
+                      style: TextStyle(fontSize: 13.5, color: tone.muted),
                     ),
                     const SizedBox(height: 14),
                     if (!choice.canChoose)
                       FeeCard(
                         child: Text(
                           choice.reason ?? 'There is nothing to choose here.',
-                          style: const TextStyle(
-                            fontSize: 14,
-                            color: FeeInk.ink,
-                          ),
+                          style: TextStyle(fontSize: 14, color: tone.ink),
                         ),
                       )
                     else
@@ -226,6 +221,7 @@ class _YearSummary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tone = FeeTone.of(context);
     Widget cell(String label, int amount, Color color) => Expanded(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -238,7 +234,7 @@ class _YearSummary extends StatelessWidget {
               alignment: Alignment.centerLeft,
               child: Text(
                 label,
-                style: const TextStyle(fontSize: 12.5, color: FeeInk.muted),
+                style: TextStyle(fontSize: 12.5, color: tone.muted),
               ),
             ),
           ),
@@ -260,26 +256,29 @@ class _YearSummary extends StatelessWidget {
     );
 
     return FeeCard(
-      gradient: const LinearGradient(
+      gradient: LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        colors: [Color(0xFFFFF4EA), Color(0xFFF4EEFF)],
+        colors: [
+          tone.tint(FeeInk.amber, const Color(0xFFFFF4EA)),
+          tone.tint(FeeInk.violet, const Color(0xFFF4EEFF)),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             '${choice.academicYearName} fees',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w800,
-              color: FeeInk.ink,
+              color: tone.ink,
             ),
           ),
           const SizedBox(height: 12),
           Row(
             children: [
-              cell('Total annual fee', choice.yearInPaise, FeeInk.ink),
+              cell('Total annual fee', choice.yearInPaise, tone.ink),
               cell('Total paid', choice.paidInPaise, const Color(0xFF16A34A)),
               cell('Remaining', choice.remainingInPaise, FeeInk.rose),
             ],
@@ -303,6 +302,7 @@ class _OptionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tone = FeeTone.of(context);
     return Semantics(
       button: true,
       selected: selected,
@@ -313,10 +313,12 @@ class _OptionCard extends StatelessWidget {
           duration: const Duration(milliseconds: 180),
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: selected ? const Color(0xFFF6F2FF) : Colors.white,
+            color: selected
+                ? tone.tint(FeeInk.violet, const Color(0xFFF6F2FF))
+                : tone.card,
             borderRadius: BorderRadius.circular(22),
             border: Border.all(
-              color: selected ? FeeInk.violet : const Color(0xFFE6EAF4),
+              color: selected ? FeeInk.violet : tone.line,
               width: selected ? 2 : 1,
             ),
             boxShadow: FeeInk.lift(),
@@ -332,10 +334,12 @@ class _OptionCard extends StatelessWidget {
                     height: 24,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: selected ? FeeInk.violet : Colors.white,
+                      color: selected ? FeeInk.violet : tone.card,
                       border: Border.all(
                         color: selected
                             ? FeeInk.violet
+                            : tone.dark
+                            ? tone.muted
                             : const Color(0xFFC9D0E0),
                         width: 2,
                       ),
@@ -351,18 +355,15 @@ class _OptionCard extends StatelessWidget {
                       children: [
                         Text(
                           option.name,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 17,
                             fontWeight: FontWeight.w800,
-                            color: FeeInk.ink,
+                            color: tone.ink,
                           ),
                         ),
                         Text(
                           _summary(option),
-                          style: const TextStyle(
-                            fontSize: 13.5,
-                            color: FeeInk.muted,
-                          ),
+                          style: TextStyle(fontSize: 13.5, color: tone.muted),
                         ),
                       ],
                     ),
@@ -385,18 +386,15 @@ class _OptionCard extends StatelessWidget {
                       Expanded(
                         child: Text(
                           '${installment.label} · due ${feeDate(installment.dueDate)}',
-                          style: const TextStyle(
-                            fontSize: 13,
-                            color: Color(0xFF4A5180),
-                          ),
+                          style: TextStyle(fontSize: 13, color: tone.body),
                         ),
                       ),
                       Text(
                         rupees(installment.amountInPaise),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13.5,
                           fontWeight: FontWeight.w700,
-                          color: FeeInk.ink,
+                          color: tone.ink,
                         ),
                       ),
                     ],

@@ -272,16 +272,16 @@ class _MediaGrid extends StatelessWidget {
                       DateFormat('MMMM yyyy').format(date),
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w800,
-                        color: GalleryInk.ink,
+                        color: GalleryInk.inkOf(context),
                       ),
                     ),
                   if (description != null && description.isNotEmpty) ...[
                     const SizedBox(height: 4),
                     Text(
                       description,
-                      style: Theme.of(
-                        context,
-                      ).textTheme.bodyMedium?.copyWith(color: GalleryInk.muted),
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: GalleryInk.mutedOf(context),
+                      ),
                     ),
                   ],
                 ],
@@ -424,7 +424,7 @@ class _VideoList extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
       itemCount: event.videos.length,
       separatorBuilder: (_, _) =>
-          const Divider(height: 1, color: GalleryInk.line),
+          Divider(height: 1, color: GalleryInk.lineOf(context)),
       itemBuilder: (context, index) {
         final video = event.videos[index];
         final name = video.caption ?? '${event.name} — video ${index + 1}';
@@ -468,7 +468,7 @@ class _VideoList extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: Theme.of(context).textTheme.titleSmall?.copyWith(
                           fontWeight: FontWeight.w800,
-                          color: GalleryInk.ink,
+                          color: GalleryInk.inkOf(context),
                         ),
                       ),
                       if (date != null) ...[
@@ -476,7 +476,7 @@ class _VideoList extends StatelessWidget {
                         Text(
                           date,
                           style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(color: GalleryInk.muted),
+                              ?.copyWith(color: GalleryInk.mutedOf(context)),
                         ),
                       ],
                     ],
@@ -488,9 +488,13 @@ class _VideoList extends StatelessWidget {
                     _videoMenu(context, video: video, name: name, play: play),
                   ),
                   // Upright, as the design draws it; the icon is drawn lying down.
-                  icon: const RotatedBox(
+                  icon: RotatedBox(
                     quarterTurns: 1,
-                    child: GalleryIcon('more', size: 22, color: GalleryInk.ink),
+                    child: GalleryIcon(
+                      'more',
+                      size: 22,
+                      color: GalleryInk.inkOf(context),
+                    ),
                   ),
                 ),
               ],
@@ -521,12 +525,12 @@ class _VideoList extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: Theme.of(sheet).textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.w800,
-                color: GalleryInk.ink,
+                color: GalleryInk.inkOf(sheet),
               ),
             ),
           ),
           ListTile(
-            leading: const GalleryIcon('play', color: GalleryInk.ink),
+            leading: GalleryIcon('play', color: GalleryInk.inkOf(sheet)),
             title: const Text('Play'),
             onTap: () {
               Navigator.pop(sheet);

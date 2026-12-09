@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
+import '../../core/widgets/kid_sky.dart';
 import '../../core/widgets/squish.dart';
 import 'fee_models.dart';
 
@@ -34,6 +35,43 @@ abstract final class FeeInk {
       offset: const Offset(0, 6),
     ),
   ];
+}
+
+/// [FeeInk] for the theme the app is in. In light it hands back the
+/// designer's colours untouched; in dark the night sky's own (see
+/// [KidSkyPalette]), so a family who chose dark gets light words on dark
+/// cards instead of navy on white. Accents (rose, mint, violet…) are the same
+/// in both; only what sits behind and around them changes.
+class FeeTone {
+  FeeTone.of(BuildContext context) : _sky = KidSkyPalette.of(context);
+
+  final KidSkyPalette _sky;
+
+  bool get dark => _sky.dark;
+  Color get ink => dark ? _sky.ink : FeeInk.ink;
+  Color get muted => dark ? _sky.quiet : FeeInk.muted;
+  Color get line => dark ? _sky.line : FeeInk.line;
+  Color get card => dark ? _sky.card : Colors.white;
+  Color get skyTop => dark ? _sky.skyTop : FeeInk.skyTop;
+  Color get skyBottom => dark ? _sky.skyBottom : FeeInk.skyBottom;
+
+  /// The deep blue the designer uses for links and friendly notes; a lighter
+  /// blue at night, where the deep one sinks into the card.
+  /// Body text a shade stronger than [muted].
+  Color get body =>
+      dark ? _sky.ink.withValues(alpha: 0.82) : const Color(0xFF4A5180);
+
+  Color get link => dark ? const Color(0xFF9DB4FF) : const Color(0xFF2747C8);
+
+  /// The pastel behind [accent]: [light] as designed, a wash of the accent
+  /// at night.
+  Color soft(Color accent, Color light) => dark ? _sky.wash(accent) : light;
+
+  /// A card faintly tinted with [accent]: [light] as designed; at night the
+  /// dark card with a touch of the accent, so it still stands off the page.
+  Color tint(Color accent, Color light) => dark
+      ? Color.alphaBlend(accent.withValues(alpha: 0.12), _sky.card)
+      : light;
 }
 
 /// One of the designer's line icons, in any colour.
@@ -80,7 +118,7 @@ class FeeIconTile extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: soft,
+        color: FeeTone.of(context).soft(color, soft),
         borderRadius: BorderRadius.circular(size * 0.3),
       ),
       alignment: Alignment.center,
@@ -106,6 +144,7 @@ class FeeRoundButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tone = FeeTone.of(context);
     return Semantics(
       button: true,
       label: label,
@@ -115,12 +154,12 @@ class FeeRoundButton extends StatelessWidget {
           width: 48,
           height: 48,
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: tone.card,
             shape: BoxShape.circle,
             boxShadow: FeeInk.lift(1.4),
           ),
           alignment: Alignment.center,
-          child: child ?? Icon(icon, color: FeeInk.ink, size: 26),
+          child: child ?? Icon(icon, color: tone.ink, size: 26),
         ),
       ),
     );
@@ -153,7 +192,7 @@ class FeeHeader extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                 fontWeight: FontWeight.w800,
-                color: FeeInk.ink,
+                color: FeeTone.of(context).ink,
               ),
             ),
           ),
@@ -172,12 +211,13 @@ class FeeBackdrop extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tone = FeeTone.of(context);
     return DecoratedBox(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [FeeInk.skyTop, FeeInk.skyBottom],
+          colors: [tone.skyTop, tone.skyBottom],
         ),
       ),
       child: child,
@@ -185,30 +225,36 @@ class FeeBackdrop extends StatelessWidget {
   }
 }
 
-/// A white card, softly lifted.
+/// A white card, softly lifted — the theme's card at night.
 class FeeCard extends StatelessWidget {
   const FeeCard({
     required this.child,
     this.padding = const EdgeInsets.all(18),
-    this.color = Colors.white,
+    this.color,
     this.gradient,
     super.key,
   });
 
   final Widget child;
   final EdgeInsets padding;
-  final Color color;
+
+  /// Null is white (the dark card at night). A tint passed here should come
+  /// from [FeeTone.tint], so it follows the theme too.
+  final Color? color;
   final Gradient? gradient;
 
   @override
   Widget build(BuildContext context) {
+    final tone = FeeTone.of(context);
     return Container(
       padding: padding,
       decoration: BoxDecoration(
-        color: gradient == null ? color : null,
+        color: gradient == null ? color ?? tone.card : null,
         gradient: gradient,
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.9)),
+        border: Border.all(
+          color: tone.dark ? tone.line : Colors.white.withValues(alpha: 0.9),
+        ),
         boxShadow: FeeInk.lift(),
       ),
       child: child,
@@ -250,7 +296,14 @@ class FeeStatusPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (ink, wash) = colorsFor(state);
+    final tone = FeeTone.of(context);
+    var (ink, wash) = colorsFor(state);
+    // At night: the status colour over a wash of itself; a cancelled one in
+    // the page's own quiet grey.
+    if (tone.dark) {
+      if (state == InstallmentState.cancelled) ink = tone.muted;
+      wash = tone.soft(ink, wash);
+    }
     return Container(
       padding: EdgeInsets.symmetric(
         horizontal: large ? 16 : 12,

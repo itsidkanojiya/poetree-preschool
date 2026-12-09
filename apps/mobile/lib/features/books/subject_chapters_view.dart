@@ -5,6 +5,8 @@ import '../../core/theme/play_palette.dart';
 import '../../core/widgets/art.dart';
 import '../../core/widgets/async_view.dart';
 import '../../core/widgets/authed_image.dart';
+import '../../core/widgets/kid_sky.dart';
+import '../../core/widgets/kid_ui.dart';
 import '../../core/widgets/squish.dart';
 import '../animation/film_chapter_view.dart';
 import '../animation/film_controllers.dart';
@@ -271,6 +273,9 @@ class _PathStop extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    // The card and its words follow the theme: a white card with the theme's
+    // near-white ink on it was unreadable at night.
+    final palette = KidSkyPalette.of(context);
     final tone = toneFor(chapter.name);
     final soon = step == _Step.soon;
     final finished = step == _Step.done;
@@ -301,13 +306,13 @@ class _PathStop extends StatelessWidget {
                         ? FilmColors.mint
                         : soon
                         ? colors.surfaceContainerHighest
-                        : Colors.white,
+                        : palette.card,
                     border: Border.all(
                       color: finished
                           ? FilmColors.mint
                           : soon
                           ? colors.outlineVariant
-                          : tone.ink,
+                          : tone.inkIn(palette),
                       width: 3,
                     ),
                   ),
@@ -323,7 +328,7 @@ class _PathStop extends StatelessWidget {
                           style: TextStyle(
                             fontWeight: FontWeight.w900,
                             fontSize: 16,
-                            color: soon ? colors.outline : tone.deep,
+                            color: soon ? colors.outline : tone.deepIn(palette),
                           ),
                         ),
                 ),
@@ -350,12 +355,12 @@ class _PathStop extends StatelessWidget {
                   child: Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: palette.card,
                       borderRadius: BorderRadius.circular(22),
                       border: Border.all(
                         color: finished
                             ? FilmColors.mint.withValues(alpha: 0.6)
-                            : tone.wash,
+                            : tone.washIn(palette),
                         width: 2,
                       ),
                       boxShadow: [
@@ -376,10 +381,10 @@ class _PathStop extends StatelessWidget {
                             child: chapter.coverPath != null
                                 ? AuthedImage(path: chapter.coverPath!)
                                 : ColoredBox(
-                                    color: tone.wash,
+                                    color: tone.washIn(palette),
                                     child: Icon(
                                       Icons.auto_stories_rounded,
-                                      color: tone.ink,
+                                      color: tone.inkIn(palette),
                                       size: 30,
                                     ),
                                   ),
@@ -393,7 +398,7 @@ class _PathStop extends StatelessWidget {
                               Text(
                                 'Chapter $number',
                                 style: theme.textTheme.labelSmall?.copyWith(
-                                  color: tone.deep,
+                                  color: tone.deepIn(palette),
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
@@ -404,6 +409,7 @@ class _PathStop extends StatelessWidget {
                                 style: theme.textTheme.titleMedium?.copyWith(
                                   fontWeight: FontWeight.w800,
                                   height: 1.15,
+                                  color: palette.dark ? palette.ink : null,
                                 ),
                               ),
                               const SizedBox(height: 6),

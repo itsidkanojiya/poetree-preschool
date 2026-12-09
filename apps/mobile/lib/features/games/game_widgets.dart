@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../core/assets/app_assets.dart';
+import '../../core/widgets/kid_sky.dart';
+import '../../core/widgets/kid_ui.dart';
 import '../tracing/trace_lessons.dart';
 import 'game_models.dart';
 
@@ -19,6 +21,28 @@ abstract final class GameInk {
   static const oops = Color(0xFFF08A24);
   static const oopsSoft = Color(0xFFFFF0E0);
   static const purple = Color(0xFF7B4FE0);
+
+  /// Words on the sky and on cards: [navy] by day, the night palette's ink
+  /// in dark mode, where the cards are the theme's own.
+  static Color text(BuildContext context) {
+    final palette = KidSkyPalette.of(context);
+    return palette.dark ? palette.ink : navy;
+  }
+
+  /// Secondary words: [soft] by day, the night palette's quiet grey.
+  static Color quiet(BuildContext context) {
+    final palette = KidSkyPalette.of(context);
+    return palette.dark ? palette.quiet : soft;
+  }
+
+  /// A soft panel in [colour]: [light] by day, a wash of [colour] over the
+  /// theme's card at night.
+  static Color paper(BuildContext context, Color colour, Color light) {
+    final palette = KidSkyPalette.of(context);
+    return palette.dark
+        ? Color.alphaBlend(palette.wash(colour), palette.card)
+        : light;
+  }
 
   /// Letters in turn: blue, red, orange, purple, green, teal.
   static const letters = [
@@ -262,7 +286,7 @@ class OopsNote extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.fromLTRB(6, 6, 16, 6),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: KidSkyPalette.of(context).card,
           borderRadius: BorderRadius.circular(30),
           border: Border.all(
             color: GameInk.oops.withValues(alpha: 0.5),
@@ -315,6 +339,7 @@ class SuccessCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final q = question;
+    final palette = KidSkyPalette.of(context);
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
       duration: const Duration(milliseconds: 420),
@@ -326,10 +351,17 @@ class SuccessCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
         decoration: BoxDecoration(
-          gradient: const LinearGradient(
+          gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [Color(0xFFFFF7DA), Colors.white],
+            colors: [
+              GameInk.paper(
+                context,
+                const Color(0xFFF5B21B),
+                const Color(0xFFFFF7DA),
+              ),
+              palette.card,
+            ],
           ),
           borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
           boxShadow: [
@@ -357,14 +389,14 @@ class SuccessCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 12),
-                  const Expanded(
+                  Expanded(
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
                       alignment: Alignment.centerLeft,
                       child: Text(
                         'Great Job!',
                         style: TextStyle(
-                          color: GameInk.purple,
+                          color: palette.lift(GameInk.purple),
                           fontSize: 30,
                           fontWeight: FontWeight.w900,
                         ),
@@ -377,7 +409,7 @@ class SuccessCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: palette.card,
                   borderRadius: BorderRadius.circular(22),
                   border: Border.all(color: GameInk.green, width: 3),
                 ),
@@ -403,8 +435,8 @@ class SuccessCard extends StatelessWidget {
                         alignment: Alignment.centerLeft,
                         child: Text(
                           q.successTitle,
-                          style: const TextStyle(
-                            color: GameInk.navy,
+                          style: TextStyle(
+                            color: GameInk.text(context),
                             fontSize: 22,
                             fontWeight: FontWeight.w900,
                           ),
@@ -589,6 +621,7 @@ class RoundComplete extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final stars = starRating(correct, total);
+    final palette = KidSkyPalette.of(context);
     return Stack(
       children: [
         Center(
@@ -597,13 +630,27 @@ class RoundComplete extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.fromLTRB(22, 24, 22, 22),
               decoration: BoxDecoration(
-                gradient: const LinearGradient(
+                gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [Color(0xFFFFF4D6), Color(0xFFF6EEFF)],
+                  colors: [
+                    GameInk.paper(
+                      context,
+                      const Color(0xFFF5B21B),
+                      const Color(0xFFFFF4D6),
+                    ),
+                    GameInk.paper(
+                      context,
+                      GameInk.purple,
+                      const Color(0xFFF6EEFF),
+                    ),
+                  ],
                 ),
                 borderRadius: BorderRadius.circular(32),
-                border: Border.all(color: Colors.white, width: 3),
+                border: Border.all(
+                  color: palette.dark ? palette.line : Colors.white,
+                  width: 3,
+                ),
                 boxShadow: [
                   BoxShadow(
                     color: GameInk.navy.withValues(alpha: 0.14),
@@ -620,10 +667,10 @@ class RoundComplete extends StatelessWidget {
                     size: 96,
                     color: Color(0xFFF5B21B),
                   ),
-                  const Text(
+                  Text(
                     'Amazing!',
                     style: TextStyle(
-                      color: GameInk.purple,
+                      color: palette.lift(GameInk.purple),
                       fontSize: 36,
                       fontWeight: FontWeight.w900,
                     ),
@@ -631,8 +678,8 @@ class RoundComplete extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(
                     'You got $correct / $total correct',
-                    style: const TextStyle(
-                      color: GameInk.navy,
+                    style: TextStyle(
+                      color: GameInk.text(context),
                       fontSize: 18,
                       fontWeight: FontWeight.w700,
                     ),
@@ -646,7 +693,7 @@ class RoundComplete extends StatelessWidget {
                       vertical: 8,
                     ),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: palette.card,
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Row(
@@ -656,8 +703,8 @@ class RoundComplete extends StatelessWidget {
                         const SizedBox(width: 6),
                         Text(
                           '+$correct Stars',
-                          style: const TextStyle(
-                            color: GameInk.navy,
+                          style: TextStyle(
+                            color: GameInk.text(context),
                             fontSize: 18,
                             fontWeight: FontWeight.w900,
                           ),
@@ -667,10 +714,13 @@ class RoundComplete extends StatelessWidget {
                   ),
                   if (saveFailed) ...[
                     const SizedBox(height: 8),
-                    const Text(
+                    Text(
                       'Played! The score could not reach the school just now.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: GameInk.soft, fontSize: 12),
+                      style: TextStyle(
+                        color: GameInk.quiet(context),
+                        fontSize: 12,
+                      ),
                     ),
                   ],
                   const SizedBox(height: 20),
@@ -702,10 +752,12 @@ class RoundComplete extends StatelessWidget {
                     child: OutlinedButton.icon(
                       onPressed: onBack,
                       style: OutlinedButton.styleFrom(
-                        backgroundColor: Colors.white,
-                        foregroundColor: GameInk.navy,
-                        side: const BorderSide(
-                          color: Color(0xFFDDE3EE),
+                        backgroundColor: palette.card,
+                        foregroundColor: GameInk.text(context),
+                        side: BorderSide(
+                          color: palette.dark
+                              ? palette.line
+                              : const Color(0xFFDDE3EE),
                           width: 2,
                         ),
                         shape: RoundedRectangleBorder(

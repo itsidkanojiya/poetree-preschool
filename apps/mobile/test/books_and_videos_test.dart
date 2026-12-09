@@ -10,6 +10,7 @@ import 'package:poetree_school/core/widgets/authed_image.dart';
 import 'package:poetree_school/core/api/api_client.dart';
 import 'package:poetree_school/core/api/api_service.dart';
 import 'package:poetree_school/core/routes/app_pages.dart';
+import 'package:poetree_school/features/animation/film_player_view.dart';
 import 'package:poetree_school/features/books/book_subjects_view.dart';
 
 /// Learning and 2D & 3D both start from a subject: Learning opens a subject
@@ -195,6 +196,9 @@ void main() {
   testWidgets('Learning: a subject opens onto its chapters, and a chapter '
       'onto its video, pages and activities', (tester) async {
     await _phone(tester);
+    // No YouTube page in a test: the player draws an empty frame instead.
+    FilmPlayerView.useWebView = false;
+    addTearDown(() => FilmPlayerView.useWebView = true);
     final api = _install();
 
     await tester.pumpWidget(

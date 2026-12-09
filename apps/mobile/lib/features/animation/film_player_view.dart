@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
+import 'package:webview_flutter_wkwebview/webview_flutter_wkwebview.dart';
 
 import '../../core/api/api_service.dart';
 import '../../core/assets/app_assets.dart';
@@ -13,6 +14,7 @@ import '../../core/widgets/art.dart';
 import '../../core/widgets/youtube_guard.dart';
 import '../books/books_controllers.dart';
 import 'chapter_done_view.dart';
+import 'film_chapter_view.dart';
 import 'film_controllers.dart';
 import 'film_widgets.dart';
 
@@ -91,8 +93,21 @@ class FilmPlayerView extends StatefulWidget {
     required this.startIndex,
     this.start3d = false,
     this.onActivities,
+    this.chapterPage = false,
     super.key,
   });
+
+  /// The chapter's own page: its video across the top, starting at once,
+  /// and its pages and activities right under it. When the video ends it is
+  /// recorded as watched and the child stays here, with the activities in
+  /// reach — no screen in between.
+  final bool chapterPage;
+
+  /// Off in tests, where there is no YouTube page to load: the player draws
+  /// an empty frame and is told what the page would have said through
+  /// [FilmPlayerViewState.hear].
+  @visibleForTesting
+  static bool useWebView = true;
 
   /// Set when the video is a chapter's way into its activities: the finished
   /// screen then leads there instead of on to the next video.
@@ -107,11 +122,16 @@ class FilmPlayerView extends StatefulWidget {
   final bool start3d;
 
   @override
-  State<FilmPlayerView> createState() => _FilmPlayerViewState();
+  State<FilmPlayerView> createState() => FilmPlayerViewState();
 }
 
-class _FilmPlayerViewState extends State<FilmPlayerView> {
-  late final WebViewController _web;
+class FilmPlayerViewState extends State<FilmPlayerView>
+    with WidgetsBindingObserver {
+  /// Every line of script sent to the page, for tests to read.
+  @visibleForTesting
+  final scripts = <String>[];
+
+  WebViewController? _web;
   late int _index = widget.startIndex;
   late bool _is3d = widget.start3d && _chapter.has3d;
 
@@ -150,7 +170,36 @@ class _FilmPlayerViewState extends State<FilmPlayerView> {
   void initState() {
     super.initState();
 
-    _web = WebViewController()
+    WidgetsBinding.instance.addObserver(this);
+    if (FilmPlayerView.useWebView) _web = _newWeb();
+    _loadFilm();
+  }
+
+  /// The phone locked, or another app in front: the video stops with it.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed && _playing && !_paused) {
+      _pause();
+    }
+  }
+
+  /// Whether this page is the one on show. On a chapter's page the video sits
+  /// above the activities, and an activity opens over it: the video must not
+  /// carry on playing (and talking) underneath.
+  bool get _onShow => ModalRoute.of(context)?.isCurrent ?? true;
+
+  WebViewController _newWeb() {
+    // An iPhone plays a video inside the page only when the page allows it;
+    // otherwise it takes the video into its own full-screen player, and a
+    // chapter's video is meant to sit at the top of the chapter.
+    final params = WebViewPlatform.instance is WebKitWebViewPlatform
+        ? WebKitWebViewControllerCreationParams(
+            allowsInlineMediaPlayback: true,
+            mediaTypesRequiringUserAction: const <PlaybackMediaTypes>{},
+          )
+        : const PlatformWebViewControllerCreationParams();
+
+    final web = WebViewController.fromPlatformCreationParams(params)
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       // A plain WebView identifies itself as one, and YouTube serves it
       // something other than the player it serves a phone browser.
@@ -159,12 +208,15 @@ class _FilmPlayerViewState extends State<FilmPlayerView> {
         '(KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36',
       )
       ..setBackgroundColor(Colors.black)
-      ..addJavaScriptChannel(_channel, onMessageReceived: _fromPage)
+      ..addJavaScriptChannel(
+        _channel,
+        onMessageReceived: (message) => hear(message.message),
+      )
       ..setNavigationDelegate(
         NavigationDelegate(
           // This film's embed page and nowhere else — see youtube_guard.dart.
           onNavigationRequest: (request) => embedOnly(request, _videoId),
-          onPageFinished: (_) => unawaited(_web.runJavaScript(_watcher)),
+          onPageFinished: (_) => _run(_watcher),
           onWebResourceError: (error) {
             if (error.isForMainFrame ?? false) {
               if (mounted) setState(() => _stuck = true);
@@ -173,12 +225,18 @@ class _FilmPlayerViewState extends State<FilmPlayerView> {
         ),
       );
 
-    final platform = _web.platform;
+    final platform = web.platform;
     if (platform is AndroidWebViewController) {
       unawaited(platform.setMediaPlaybackRequiresUserGesture(false));
     }
+    return web;
+  }
 
-    _loadFilm();
+  /// A line of script on the page, when there is a page.
+  void _run(String script) {
+    scripts.add(script);
+    final web = _web;
+    if (web != null) unawaited(web.runJavaScript(script));
   }
 
   /// Loads the current chapter's film, in 2D or 3D, from the start.
@@ -197,8 +255,10 @@ class _FilmPlayerViewState extends State<FilmPlayerView> {
       _duration = keepPosition ? _duration : 0;
     });
 
+    final web = _web;
+    if (web == null) return;
     unawaited(
-      _web.loadRequest(
+      web.loadRequest(
         Uri.parse(
           'https://www.youtube.com/embed/$_videoId'
           '?autoplay=1&playsinline=1&rel=0&modestbranding=1&controls=0'
@@ -217,9 +277,9 @@ class _FilmPlayerViewState extends State<FilmPlayerView> {
     });
   }
 
-  void _fromPage(JavaScriptMessage message) {
+  /// What the page says about its video: a tick, playing, ended, refused.
+  void hear(String text) {
     if (!mounted) return;
-    final text = message.message;
 
     if (text.startsWith('tick:')) {
       final parts = text.split(':');
@@ -228,6 +288,10 @@ class _FilmPlayerViewState extends State<FilmPlayerView> {
       final duration = double.tryParse(parts[2]) ?? 0;
       final paused = parts[3] == '1';
       final muted = parts[4] == '1';
+      if (!paused && !_onShow) {
+        _pause();
+        return;
+      }
       if (_dragging != null) return;
       setState(() {
         _position = position;
@@ -266,9 +330,15 @@ class _FilmPlayerViewState extends State<FilmPlayerView> {
     }
   }
 
-  void _play() => unawaited(_web.runJavaScript(_onVideo('v.play();')));
+  /// From the start again when the video is over: a child pressing play on
+  /// a finished video wants to watch it again.
+  void _play() => _run(
+    _onVideo(
+      'if(v.ended||v.duration-v.currentTime<1)v.currentTime=0;v.play();',
+    ),
+  );
 
-  void _pause() => unawaited(_web.runJavaScript(_onVideo('v.pause();')));
+  void _pause() => _run(_onVideo('v.pause();'));
 
   void _togglePlay() {
     if (_paused || !_playing) {
@@ -290,15 +360,13 @@ class _FilmPlayerViewState extends State<FilmPlayerView> {
 
   void _seek(double seconds) {
     final to = seconds.clamp(0, _duration > 0 ? _duration : seconds);
-    unawaited(
-      _web.runJavaScript(_onVideo('v.currentTime=${to.toStringAsFixed(2)};')),
-    );
+    _run(_onVideo('v.currentTime=${to.toStringAsFixed(2)};'));
     setState(() => _position = to.toDouble());
   }
 
   void _toggleMute() {
     final muted = !_muted;
-    unawaited(_web.runJavaScript(_onVideo('v.muted=$muted;')));
+    _run(_onVideo('v.muted=$muted;'));
     setState(() => _muted = muted);
   }
 
@@ -368,6 +436,16 @@ class _FilmPlayerViewState extends State<FilmPlayerView> {
       if (_fullscreen) await _setFullscreen(false);
       if (!mounted) return;
 
+      // On the chapter's own page the child stays, the activities under the
+      // video: it says it is watched, and play starts it again.
+      if (widget.chapterPage) {
+        setState(() {
+          _finished = false;
+          _stuck = false;
+        });
+        return;
+      }
+
       // Replaces the player, so Back from the finished screen is the video
       // list rather than a video that already ended.
       unawaited(
@@ -403,6 +481,7 @@ class _FilmPlayerViewState extends State<FilmPlayerView> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _startupWatch?.cancel();
     _hideControls?.cancel();
     if (_fullscreen) {
@@ -477,7 +556,9 @@ class _FilmPlayerViewState extends State<FilmPlayerView> {
       children: [
         ColoredBox(
           color: Colors.black,
-          child: WebViewWidget(controller: _web),
+          child: _web == null
+              ? const SizedBox.expand()
+              : WebViewWidget(controller: _web!),
         ),
         // Until the film starts: a friendly loading card rather than black.
         if (!_started && !_stuck)
@@ -686,53 +767,55 @@ class _FilmPlayerViewState extends State<FilmPlayerView> {
           const SizedBox(height: 18),
         ],
 
-        Text(
-          'Chapter ${_index + 1} of ${widget.playlist.length}',
-          textAlign: TextAlign.center,
-          style: theme.textTheme.labelMedium?.copyWith(
-            color: FilmColors.violet,
-            fontWeight: FontWeight.w700,
+        if (!widget.chapterPage) ...[
+          Text(
+            'Chapter ${_index + 1} of ${widget.playlist.length}',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: FilmColors.violet,
+              fontWeight: FontWeight.w700,
+            ),
           ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          _chapter.name,
-          textAlign: TextAlign.center,
-          style: theme.textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.w800,
+          const SizedBox(height: 4),
+          Text(
+            _chapter.name,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.titleLarge?.copyWith(
+              fontWeight: FontWeight.w800,
+            ),
           ),
-        ),
 
-        if (next != null) ...[
-          const SizedBox(height: 18),
-          Material(
-            color: FilmColors.sun.withValues(alpha: 0.16),
-            borderRadius: BorderRadius.circular(18),
-            child: InkWell(
+          if (next != null) ...[
+            const SizedBox(height: 18),
+            Material(
+              color: FilmColors.sun.withValues(alpha: 0.16),
               borderRadius: BorderRadius.circular(18),
-              onTap: () => _goTo(_index + 1),
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.skip_next_rounded,
-                      color: Color(0xFFB9770E),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'Up next: ${next.name}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleSmall,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(18),
+                onTap: () => _goTo(_index + 1),
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.skip_next_rounded,
+                        color: Color(0xFFB9770E),
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'Up next: ${next.name}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleSmall,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
+          ],
         ],
 
         // A film that will not play must not be a dead end.
@@ -780,6 +863,16 @@ class _FilmPlayerViewState extends State<FilmPlayerView> {
             child: const Text('Try again'),
           ),
         ],
+
+        // The rest of the chapter, under its video: nothing waits for it.
+        if (widget.chapterPage) ...[
+          const SizedBox(height: 18),
+          ChapterExtras(
+            videos: widget.videos,
+            chapter: _chapter,
+            watchedNote: true,
+          ),
+        ],
       ],
     );
   }
@@ -809,18 +902,23 @@ class _Transport extends StatelessWidget {
   Widget build(BuildContext context) {
     final side = dark ? Colors.white : FilmColors.violet;
 
+    // One video alone (a chapter's own) has nowhere to skip to: just play.
+    final skips = hasPrevious || hasNext;
+
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        IconButton(
-          onPressed: hasPrevious ? onPrevious : null,
-          iconSize: 38,
-          color: side,
-          disabledColor: side.withValues(alpha: 0.3),
-          tooltip: 'Previous chapter',
-          icon: const Icon(Icons.skip_previous_rounded),
-        ),
-        const SizedBox(width: 18),
+        if (skips) ...[
+          IconButton(
+            onPressed: hasPrevious ? onPrevious : null,
+            iconSize: 38,
+            color: side,
+            disabledColor: side.withValues(alpha: 0.3),
+            tooltip: 'Previous chapter',
+            icon: const Icon(Icons.skip_previous_rounded),
+          ),
+          const SizedBox(width: 18),
+        ],
         GestureDetector(
           onTap: onPlay,
           child: Container(
@@ -845,15 +943,17 @@ class _Transport extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(width: 18),
-        IconButton(
-          onPressed: hasNext ? onNext : null,
-          iconSize: 38,
-          color: side,
-          disabledColor: side.withValues(alpha: 0.3),
-          tooltip: 'Next chapter',
-          icon: const Icon(Icons.skip_next_rounded),
-        ),
+        if (skips) ...[
+          const SizedBox(width: 18),
+          IconButton(
+            onPressed: hasNext ? onNext : null,
+            iconSize: 38,
+            color: side,
+            disabledColor: side.withValues(alpha: 0.3),
+            tooltip: 'Next chapter',
+            icon: const Icon(Icons.skip_next_rounded),
+          ),
+        ],
       ],
     );
   }

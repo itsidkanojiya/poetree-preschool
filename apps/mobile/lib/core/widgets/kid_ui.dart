@@ -1,6 +1,26 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../theme/play_palette.dart';
+import 'kid_sky.dart';
+
+/// An accent for words and icons that follows the theme: as drawn by day,
+/// lifted toward white at night so it still reads on a dark card or wash.
+extension KidSkyAccent on KidSkyPalette {
+  Color lift(Color colour, [double amount = 0.4]) =>
+      dark ? Color.lerp(colour, Colors.white, amount)! : colour;
+}
+
+/// A [PlayTone] in the theme the app is in. By day: its pastel wash and dark
+/// inks, exactly as designed. At night: a faint wash of the tone on the dark
+/// page, and its inks lifted so words on that wash stay readable.
+extension PlayToneTheme on PlayTone {
+  Color washIn(KidSkyPalette palette) =>
+      palette.dark ? palette.wash(ink) : wash;
+  Color inkIn(KidSkyPalette palette) => palette.lift(ink);
+  Color deepIn(KidSkyPalette palette) => palette.lift(deep, 0.62);
+}
+
 /// The bright colours the child-facing screens are drawn in: the home page,
 /// the films, and the sign-in and register screens a family meets first.
 abstract final class KidPalette {

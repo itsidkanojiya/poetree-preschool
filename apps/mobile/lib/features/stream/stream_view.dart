@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 
-import '../../core/widgets/async_view.dart';
+import '../../core/widgets/kid_sky.dart';
 import 'stream_controller.dart';
 
 String _when(String iso) {
@@ -15,8 +15,17 @@ class StreamView extends GetView<ClassStreamController> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Class stream')),
+    final empty = controller.canPost
+        ? 'Share an announcement or a worksheet with the class.'
+        : 'Announcements and materials from the class will appear here.';
+
+    // On the sky, like Announcements: a parent finds the class's news in the
+    // same place, drawn the same way.
+    return KidSkyPage(
+      title: 'Class stream',
+      subtitle: 'Updates and materials from the class.',
+      badge: 'assets/announcements_settings_ui/book.svg',
+      badgeColour: const Color(0xFF7A5AF8),
       floatingActionButton: controller.canPost
           ? FloatingActionButton.extended(
               onPressed: () => _compose(context),
@@ -24,72 +33,42 @@ class StreamView extends GetView<ClassStreamController> {
               label: const Text('Post'),
             )
           : null,
-      body: Obx(
-        () => AsyncView(
-          isLoading: controller.isLoading.value,
-          error: controller.error.value,
-          isEmpty: controller.posts.isEmpty,
-          onRetry: controller.load,
-          emptyTitle: 'Nothing posted yet',
-          emptyMessage: controller.canPost
-              ? 'Share an announcement or a worksheet with the class.'
-              : 'Announcements and materials from the class will appear here.',
-          builder: (context) => ListView.builder(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
-            itemCount: controller.posts.length,
-            itemBuilder: (context, index) {
-              final post = controller.posts[index];
-              return Card(
-                margin: const EdgeInsets.only(bottom: 10),
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(
-                            post.isMaterial
-                                ? Icons.attach_file
-                                : Icons.campaign_outlined,
-                            size: 18,
-                            color: Theme.of(context).colorScheme.primary,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              post.title,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      if (post.body != null && post.body!.isNotEmpty) ...[
-                        const SizedBox(height: 8),
-                        Text(post.body!),
-                      ],
-                      const SizedBox(height: 10),
-                      Text(
-                        [
-                          post.createdBy,
-                          _when(post.publishedAt),
-                          if (post.attachmentCount > 0)
-                            '${post.attachmentCount} attachment${post.attachmentCount == 1 ? '' : 's'}',
-                        ].where((s) => s.isNotEmpty).join(' · '),
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: Theme.of(context).colorScheme.outline,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
+      child: Obx(() {
+        final posts = controller.posts.toList();
+        if (controller.isLoading.value && posts.isEmpty) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        final error = controller.error.value;
+        if (error != null && posts.isEmpty) {
+          return KidMessage(
+            icon: Icons.forum_rounded,
+            title: 'Could not load the stream',
+            text: error,
+            action: 'Try again',
+            onAction: controller.load,
+          );
+        }
+        if (posts.isEmpty) {
+          return RefreshIndicator(
+            onRefresh: controller.load,
+            child: KidMessage(
+              icon: Icons.forum_rounded,
+              title: 'Nothing posted yet',
+              text: empty,
+            ),
+          );
+        }
+        return RefreshIndicator(
+          onRefresh: controller.load,
+          child: ListView.separated(
+            // Room at the bottom for the grass and a teacher's Post button.
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 120),
+            itemCount: posts.length,
+            separatorBuilder: (_, _) => const SizedBox(height: 12),
+            itemBuilder: (context, index) => _PostCard(post: posts[index]),
           ),
-        ),
-      ),
+        );
+      }),
     );
   }
 
@@ -168,5 +147,76 @@ class StreamView extends GetView<ClassStreamController> {
       ..showSnackBar(
         SnackBar(content: Text(failure ?? 'Posted to the class.')),
       );
+  }
+}
+
+/// One post: an announcement or a material, its words, who and when.
+class _PostCard extends StatelessWidget {
+  const _PostCard({required this.post});
+
+  final StreamPost post;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = KidSkyPalette.of(context);
+    final theme = Theme.of(context);
+    final colour = post.isMaterial
+        ? const Color(0xFF3B93C4)
+        : const Color(0xFF7A5AF8);
+
+    return KidCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: palette.wash(colour),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  post.isMaterial
+                      ? Icons.attach_file_rounded
+                      : Icons.campaign_rounded,
+                  size: 20,
+                  color: colour,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  post.title,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    color: palette.ink,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (post.body != null && post.body!.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Text(
+              post.body!,
+              style: theme.textTheme.bodyMedium?.copyWith(color: palette.ink),
+            ),
+          ],
+          const SizedBox(height: 10),
+          Text(
+            [
+              post.createdBy,
+              _when(post.publishedAt),
+              if (post.attachmentCount > 0)
+                '${post.attachmentCount} attachment${post.attachmentCount == 1 ? '' : 's'}',
+            ].where((s) => s.isNotEmpty).join(' · '),
+            style: theme.textTheme.bodySmall?.copyWith(color: palette.quiet),
+          ),
+        ],
+      ),
+    );
   }
 }

@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/kid_icons.dart';
 import '../../core/widgets/authed_image.dart';
+import '../../core/widgets/kid_sky.dart';
 import '../../core/widgets/sticker_text.dart';
 import '../../core/letterforms/glyph_text.dart';
 import 'activity_controller.dart';
@@ -293,16 +294,18 @@ class _MultiChoiceStep extends StatelessWidget {
 
                 // Before finishing, a tick is just a tick. Afterwards every
                 // right answer is shown, including the ones they missed.
+                // The pale fills are a wash of their colour at night, so the
+                // theme's ink on them stays readable.
                 final colour = !done
                     ? isPicked
-                          ? const Color(0xFFDBEAFE)
+                          ? _soft(context, _blue, const Color(0xFFDBEAFE))
                           : Theme.of(
                               context,
                             ).colorScheme.surfaceContainerHighest
                     : isAnswer
-                    ? const Color(0xFFDCFCE7)
+                    ? _soft(context, _green, const Color(0xFFDCFCE7))
                     : isPicked
-                    ? const Color(0xFFFEE2E2)
+                    ? _soft(context, _red, const Color(0xFFFEE2E2))
                     : Theme.of(context).colorScheme.surfaceContainerHighest;
 
                 return Material(
@@ -400,10 +403,10 @@ class _DragStep extends StatelessWidget {
                 color: chosen == null
                     ? (candidate.isEmpty
                           ? colors.surfaceContainerHighest
-                          : const Color(0xFFDBEAFE))
+                          : _soft(context, _blue, const Color(0xFFDBEAFE)))
                     : controller.wasCorrect.value == true
-                    ? const Color(0xFFDCFCE7)
-                    : const Color(0xFFFEE2E2),
+                    ? _soft(context, _green, const Color(0xFFDCFCE7))
+                    : _soft(context, _red, const Color(0xFFFEE2E2)),
                 borderRadius: BorderRadius.circular(22),
                 border: Border.all(
                   color: colors.outlineVariant,
@@ -473,7 +476,13 @@ class _DragStep extends StatelessWidget {
                       width: 96,
                       height: 96,
                       child: Material(
-                        color: const Color(0xFFDBEAFE),
+                        // Opaque even at night: it floats over the page.
+                        color: Theme.of(context).brightness == Brightness.dark
+                            ? Color.alphaBlend(
+                                _soft(context, _blue, const Color(0xFFDBEAFE)),
+                                colors.surfaceContainerHighest,
+                              )
+                            : const Color(0xFFDBEAFE),
                         borderRadius: BorderRadius.circular(20),
                         elevation: 6,
                         child: _Option(media: item.options[option]),
@@ -504,6 +513,17 @@ class _DragStep extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The choice tiles' accents: picked blue, right green, wrong red.
+const _blue = Color(0xFF3B82F6);
+const _green = Color(0xFF22C55E);
+const _red = Color(0xFFEF4444);
+
+/// The designer's [light] pastel by day; a wash of [accent] at night.
+Color _soft(BuildContext context, Color accent, Color light) {
+  final palette = KidSkyPalette.of(context);
+  return palette.dark ? palette.wash(accent) : light;
 }
 
 class _CardStep extends StatelessWidget {

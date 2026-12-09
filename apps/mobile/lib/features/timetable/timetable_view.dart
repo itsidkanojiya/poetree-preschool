@@ -19,39 +19,44 @@ class TimetableView extends GetView<TimetableController> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: TimetableInk.page,
+      backgroundColor: TimetableInk.pageOf(context),
       body: Stack(
         children: [
-          const Positioned.fill(
+          Positioned.fill(
             child: DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: [
-                    TimetableInk.skyTop,
-                    TimetableInk.skyBottom,
-                    TimetableInk.page,
+                    TimetableInk.skyTopOf(context),
+                    TimetableInk.skyBottomOf(context),
+                    TimetableInk.pageOf(context),
                   ],
-                  stops: [0, 0.3, 0.6],
+                  stops: const [0, 0.3, 0.6],
                 ),
               ),
             ),
           ),
-          const Positioned(
+          Positioned(
             left: 0,
             right: 0,
             top: 0,
             height: 230,
-            child: CustomPaint(painter: _Clouds()),
+            child: CustomPaint(
+              painter: _Clouds(dark: TimetableInk.dark(context)),
+            ),
           ),
           // Behind everything that scrolls: the cards pass over the grass,
-          // never under it.
-          const Positioned(
+          // never under it. Dimmed at night, as on the other sky pages.
+          Positioned(
             left: 0,
             right: 0,
             bottom: 0,
-            child: TracingHills(height: 120),
+            child: Opacity(
+              opacity: TimetableInk.dark(context) ? 0.45 : 1,
+              child: const TracingHills(height: 120),
+            ),
           ),
           SafeArea(
             bottom: false,
@@ -185,7 +190,7 @@ class _Panel extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.92),
+        color: TimetableInk.cardOf(context).withValues(alpha: 0.92),
         borderRadius: BorderRadius.circular(28),
         boxShadow: const [
           BoxShadow(
@@ -342,7 +347,7 @@ class _NoClasses extends StatelessWidget {
             'No classes on ${names[day] ?? 'this day'}',
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              color: TimetableInk.navy,
+              color: TimetableInk.navyOf(context),
               fontWeight: FontWeight.w800,
             ),
           ),
@@ -384,7 +389,7 @@ class _Notice extends StatelessWidget {
                   title,
                   textAlign: TextAlign.center,
                   style: theme.textTheme.titleLarge?.copyWith(
-                    color: TimetableInk.navy,
+                    color: TimetableInk.navyOf(context),
                     fontWeight: FontWeight.w800,
                   ),
                 ),
@@ -393,7 +398,7 @@ class _Notice extends StatelessWidget {
                   message,
                   textAlign: TextAlign.center,
                   style: theme.textTheme.bodyLarge?.copyWith(
-                    color: TimetableInk.quiet,
+                    color: TimetableInk.quietOf(context),
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -409,11 +414,15 @@ class _Notice extends StatelessWidget {
 
 /// Soft clouds across the top of the sky.
 class _Clouds extends CustomPainter {
-  const _Clouds();
+  const _Clouds({required this.dark});
+
+  /// At night the clouds are only a faint haze.
+  final bool dark;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = Colors.white.withValues(alpha: 0.75);
+    final paint = Paint()
+      ..color = Colors.white.withValues(alpha: dark ? 0.06 : 0.75);
     void cloud(double x, double y, double r) {
       canvas
         ..drawCircle(Offset(x, y), r, paint)
@@ -429,5 +438,5 @@ class _Clouds extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Clouds oldDelegate) => false;
+  bool shouldRepaint(_Clouds oldDelegate) => oldDelegate.dark != dark;
 }

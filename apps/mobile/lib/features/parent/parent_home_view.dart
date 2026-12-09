@@ -8,6 +8,8 @@ import 'package:intl/intl.dart';
 import '../../core/routes/app_pages.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/async_view.dart';
+import '../../core/widgets/kid_sky.dart';
+import '../../core/widgets/kid_ui.dart';
 import '../auth/auth_controller.dart';
 import '../fees/fees_ui.dart';
 import '../fees/fees_view.dart';
@@ -62,6 +64,20 @@ class ParentHomeView extends StatelessWidget {
   Widget _shell(ChildrenController children, ChildController child) {
     final tab = children.tab.value;
 
+    // The tabs are one page, so the phone's back button had nothing to go
+    // back to and closed the app — from "My Books" on Home (which moves to
+    // Learning), from Progress, from Settings. Back on a tab goes Home first,
+    // the way the bottom bar reads; only Home lets the app close.
+    return PopScope(
+      canPop: tab == ChildrenController.homeTab,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) children.tab.value = ChildrenController.homeTab;
+      },
+      child: _tabs(children, child, tab),
+    );
+  }
+
+  Widget _tabs(ChildrenController children, ChildController child, int tab) {
     return Scaffold(
       // Home and Settings draw their own headers — the child's face and the
       // bell — so they have no bar above them. The other tabs say where they
@@ -69,6 +85,7 @@ class ParentHomeView extends StatelessWidget {
       appBar:
           tab == ChildrenController.homeTab ||
               tab == ChildrenController.learningTab ||
+              tab == ChildrenController.progressTab ||
               tab == ChildrenController.settingsTab
           ? null
           : AppBar(
@@ -113,6 +130,7 @@ class ParentHomeView extends StatelessWidget {
             if (children.children.length > 1 &&
                 tab != ChildrenController.homeTab &&
                 tab != ChildrenController.learningTab &&
+                tab != ChildrenController.progressTab &&
                 tab != ChildrenController.settingsTab)
               _ChildSwitcher(children: children),
             Expanded(
@@ -138,6 +156,9 @@ class ParentHomeView extends StatelessWidget {
                   ChildrenController.progressTab => _ProgressTab(
                     child: child,
                     children: children,
+                    switcher: children.children.length > 1
+                        ? _ChildSwitcher(children: children)
+                        : null,
                   ),
                   _ => _ProfileTab(
                     child: child,
@@ -365,6 +386,7 @@ class _SettingsHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = KidSkyPalette.of(context);
     return SizedBox(
       height: 168,
       child: Stack(
@@ -380,7 +402,7 @@ class _SettingsHeader extends StatelessWidget {
               excludeFromSemantics: true,
             ),
           ),
-          const Positioned(
+          Positioned(
             left: 4,
             top: 18,
             right: 150,
@@ -392,14 +414,19 @@ class _SettingsHeader extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 32,
                     fontWeight: FontWeight.w800,
-                    color: FeeInk.ink,
+                    color: palette.dark ? palette.ink : FeeInk.ink,
                     height: 1.1,
                   ),
                 ),
-                SizedBox(height: 8),
+                const SizedBox(height: 8),
                 Text(
                   'Manage your account and app preferences',
-                  style: TextStyle(fontSize: 15, color: Color(0xFF4A5180)),
+                  style: TextStyle(
+                    fontSize: 15,
+                    color: palette.dark
+                        ? palette.quiet
+                        : const Color(0xFF4A5180),
+                  ),
                 ),
               ],
             ),
@@ -471,13 +498,16 @@ class _ProfileCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = KidSkyPalette.of(context);
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: palette.card,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: const Color(0xFFE6EAF4)),
-        boxShadow: FeeInk.lift(),
+        border: Border.all(
+          color: palette.dark ? palette.line : const Color(0xFFE6EAF4),
+        ),
+        boxShadow: palette.dark ? null : FeeInk.lift(),
       ),
       child: Row(
         children: [
@@ -491,10 +521,10 @@ class _ProfileCard extends StatelessWidget {
                   selected.fullName,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.w800,
-                    color: FeeInk.ink,
+                    color: palette.dark ? palette.ink : FeeInk.ink,
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -506,7 +536,10 @@ class _ProfileCard extends StatelessWidget {
                   ].join(' · '),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 13, color: FeeInk.muted),
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: palette.dark ? palette.quiet : FeeInk.muted,
+                  ),
                 ),
               ],
             ),
@@ -538,6 +571,9 @@ class _MenuCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // By day the row's own pastel; at night a wash of its colour that still
+    // reads, with light words — not a pastel card on a dark page.
+    final palette = KidSkyPalette.of(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Semantics(
@@ -545,7 +581,7 @@ class _MenuCard extends StatelessWidget {
         label: '$title. $subtitle',
         excludeSemantics: true,
         child: Material(
-          color: wash,
+          color: palette.dark ? palette.wash(color) : wash,
           borderRadius: BorderRadius.circular(24),
           child: InkWell(
             borderRadius: BorderRadius.circular(24),
@@ -575,10 +611,10 @@ class _MenuCard extends StatelessWidget {
                       children: [
                         Text(
                           title,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 17,
                             fontWeight: FontWeight.w800,
-                            color: FeeInk.ink,
+                            color: palette.dark ? palette.ink : FeeInk.ink,
                           ),
                         ),
                         const SizedBox(height: 2),
@@ -586,9 +622,11 @@ class _MenuCard extends StatelessWidget {
                           subtitle,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 13.5,
-                            color: Color(0xFF4A5180),
+                            color: palette.dark
+                                ? palette.quiet
+                                : const Color(0xFF4A5180),
                           ),
                         ),
                       ],
@@ -632,7 +670,9 @@ class _SignOutButton extends StatelessWidget {
       child: OutlinedButton.icon(
         onPressed: onPressed,
         style: OutlinedButton.styleFrom(
-          backgroundColor: const Color(0xFFFFF7F5),
+          backgroundColor: KidSkyPalette.of(context).dark
+              ? red.withValues(alpha: 0.12)
+              : const Color(0xFFFFF7F5),
           foregroundColor: red,
           side: const BorderSide(color: red, width: 1.4),
           shape: RoundedRectangleBorder(
@@ -858,9 +898,20 @@ class _HomeworkPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Homework')),
-      body: _HomeworkTab(child: child),
+    // On the sky, like Announcements and Attendance beside it on Home.
+    return KidSkyPage(
+      title: 'Homework',
+      subtitle: 'Work from the class, and when it is due.',
+      badge: 'assets/announcements_settings_ui/book.svg',
+      badgeColour: AppTheme.apricot,
+      child: Obx(() {
+        // Read here so the list follows the homework as it loads.
+        child.homework.length;
+        return RefreshIndicator(
+          onRefresh: child.load,
+          child: _HomeworkTab(child: child),
+        );
+      }),
     );
   }
 }
@@ -870,10 +921,17 @@ class _HomeworkPage extends StatelessWidget {
 /// Skills first — what they can do — then the films they have watched, which is
 /// the one number a four-year-old is proud of.
 class _ProgressTab extends StatelessWidget {
-  const _ProgressTab({required this.child, required this.children});
+  const _ProgressTab({
+    required this.child,
+    required this.children,
+    this.switcher,
+  });
 
   final ChildController child;
   final ChildrenController children;
+
+  /// Which child, for a family with more than one.
+  final Widget? switcher;
 
   @override
   Widget build(BuildContext context) {
@@ -883,54 +941,70 @@ class _ProgressTab extends StatelessWidget {
     return Obx(() {
       final skills = child.skills.toList();
 
-      return ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+      // The same violet header as Home and My Books: the three tabs a family
+      // moves between read as one app.
+      return Column(
         children: [
-          if (selected != null) ...[
-            // What the school says, before what the app has counted.
-            _ActionTile(
-              icon: Icons.assignment_rounded,
-              tone: AppTheme.sky,
-              toneSoft: AppTheme.skySoft,
-              title: 'Report cards',
-              subtitle:
-                  '${selected.firstName}’s report from the school, each term',
-              onTap: () => openParentPage(ParentPage.reportCards),
+          _TabHeader(
+            title: 'Progress',
+            subtitle: selected == null
+                ? 'How your child is getting on'
+                : 'How ${selected.firstName} is getting on',
+            art: 'assets/images/bottom_nav/progress.png',
+            switcher: switcher,
+          ),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+              children: [
+                if (selected != null) ...[
+                  // What the school says, before what the app has counted.
+                  _ActionTile(
+                    icon: Icons.assignment_rounded,
+                    tone: AppTheme.sky,
+                    toneSoft: AppTheme.skySoft,
+                    title: 'Report cards',
+                    subtitle:
+                        '${selected.firstName}’s report from the school, each term',
+                    onTap: () => openParentPage(ParentPage.reportCards),
+                  ),
+                  const SizedBox(height: 14),
+                  FilmsWatchedCard(
+                    key: ValueKey(selected.id),
+                    studentId: selected.id,
+                    childName: selected.firstName,
+                  ),
+                ],
+                const SizedBox(height: 18),
+                Text('SKILLS', style: theme.textTheme.labelSmall),
+                const SizedBox(height: 6),
+                if (skills.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 24),
+                    child: Text(
+                      'Nothing yet. Skills fill in as '
+                      '${selected?.firstName ?? 'your child'} plays.',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  )
+                else
+                  Card(
+                    margin: EdgeInsets.zero,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                      child: Column(
+                        children: [
+                          for (final skill in skills) _SkillRow(skill: skill),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
             ),
-            const SizedBox(height: 14),
-            FilmsWatchedCard(
-              key: ValueKey(selected.id),
-              studentId: selected.id,
-              childName: selected.firstName,
-            ),
-          ],
-          const SizedBox(height: 18),
-          Text('SKILLS', style: theme.textTheme.labelSmall),
-          const SizedBox(height: 6),
-          if (skills.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 24),
-              child: Text(
-                'Nothing yet. Skills fill in as '
-                '${selected?.firstName ?? 'your child'} plays.',
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            )
-          else
-            Card(
-              margin: EdgeInsets.zero,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                child: Column(
-                  children: [
-                    for (final skill in skills) _SkillRow(skill: skill),
-                  ],
-                ),
-              ),
-            ),
+          ),
         ],
       );
     });
@@ -1143,11 +1217,11 @@ class _HomeworkTabState extends State<_HomeworkTab> {
     final child = widget.child;
 
     if (child.homework.isEmpty) {
-      return ListView(
-        children: const [
-          SizedBox(height: 80),
-          Center(child: Text('Nothing set at the moment.')),
-        ],
+      return const KidMessage(
+        icon: Icons.menu_book_rounded,
+        colour: AppTheme.apricot,
+        title: 'No homework yet',
+        text: 'Work the class sets appears here, with when it is due.',
       );
     }
 
@@ -1166,8 +1240,12 @@ class _HomeworkTabState extends State<_HomeworkTab> {
       _Filter.done => done,
     };
 
+    final palette = KidSkyPalette.of(context);
+
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+      // Room at the bottom so the last card scrolls clear of the grass.
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 120),
       children: [
         Row(
           children: [
@@ -1199,11 +1277,16 @@ class _HomeworkTabState extends State<_HomeworkTab> {
           Padding(
             padding: const EdgeInsets.only(top: 60),
             child: Center(
-              child: Text(switch (_filter) {
-                _Filter.todo => 'Nothing to do. All caught up.',
-                _Filter.sent => 'Nothing waiting with the teacher.',
-                _Filter.done => 'Nothing marked yet.',
-              }, style: theme.textTheme.bodyMedium),
+              child: Text(
+                switch (_filter) {
+                  _Filter.todo => 'Nothing to do. All caught up.',
+                  _Filter.sent => 'Nothing waiting with the teacher.',
+                  _Filter.done => 'Nothing marked yet.',
+                },
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: palette.quiet,
+                ),
+              ),
             ),
           )
         else
@@ -1217,7 +1300,7 @@ class _HomeworkTabState extends State<_HomeworkTab> {
                     letterSpacing: 0.8,
                     color: group.key == 'OVERDUE'
                         ? AppTheme.coral
-                        : theme.colorScheme.outline,
+                        : palette.quiet,
                   ),
                 ),
               ),
@@ -1280,21 +1363,23 @@ class _FilterChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final palette = KidSkyPalette.of(context);
 
     return GestureDetector(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
-          color: selected ? colors.primary : colors.surfaceContainerHighest,
+          color: selected ? colors.primary : palette.card,
           borderRadius: BorderRadius.circular(999),
+          border: selected ? null : Border.all(color: palette.line),
         ),
         child: Text(
           count == 0 ? label : '$label · $count',
           style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w600,
-            color: selected ? colors.onPrimary : colors.onSurfaceVariant,
+            color: selected ? colors.onPrimary : palette.quiet,
           ),
         ),
       ),
@@ -1314,6 +1399,7 @@ class _HomeworkRow extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final tone = statusColours(item, colors);
+    final palette = KidSkyPalette.of(context);
 
     final line = [
       if (item.subject != null) item.subject!,
@@ -1331,10 +1417,11 @@ class _HomeworkRow extends StatelessWidget {
         ),
         child: Container(
           padding: const EdgeInsets.all(14),
+          // A card on the sky, as Announcements draws its own.
           decoration: BoxDecoration(
-            color: colors.surface,
+            color: palette.card,
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: colors.outlineVariant),
+            border: Border.all(color: palette.line),
           ),
           child: Row(
             children: [
@@ -1362,7 +1449,9 @@ class _HomeworkRow extends StatelessWidget {
                       item.title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleSmall,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        color: palette.ink,
+                      ),
                     ),
                     if (line.isNotEmpty) ...[
                       const SizedBox(height: 2),
@@ -1370,7 +1459,9 @@ class _HomeworkRow extends StatelessWidget {
                         line,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: palette.quiet,
+                        ),
                       ),
                     ],
                     const SizedBox(height: 6),
@@ -1421,6 +1512,90 @@ class _HomeworkRow extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// A tab's own header, as Home and My Books draw theirs: violet, rounded at
+/// the foot, its picture, its name and a line under it, and the bell.
+class _TabHeader extends StatelessWidget {
+  const _TabHeader({
+    required this.title,
+    required this.subtitle,
+    required this.art,
+    this.switcher,
+  });
+
+  final String title;
+  final String subtitle;
+
+  /// A picture from the app's own set, as on the bottom bar.
+  final String art;
+  final Widget? switcher;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final top = MediaQuery.paddingOf(context).top;
+
+    return Container(
+      padding: EdgeInsets.fromLTRB(16, top + 14, 8, 20),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          colors: KidPalette.header,
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.vertical(bottom: Radius.circular(30)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Image.asset(
+                art,
+                width: 48,
+                height: 48,
+                excludeFromSemantics: true,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        title,
+                        style: theme.textTheme.headlineSmall?.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: Colors.white.withValues(alpha: 0.9),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              IconTheme(
+                data: const IconThemeData(color: Colors.white),
+                child: InboxButton(
+                  onOpen: () => Get.toNamed<void>(AppRoutes.inbox),
+                ),
+              ),
+            ],
+          ),
+          if (switcher != null) ...[const SizedBox(height: 12), switcher!],
+        ],
       ),
     );
   }

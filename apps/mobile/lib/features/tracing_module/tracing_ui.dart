@@ -6,6 +6,7 @@ import 'package:get/get.dart';
 
 import '../../core/assets/app_assets.dart';
 import '../../core/audio/speech_service.dart';
+import '../../core/widgets/kid_sky.dart';
 import '../../core/widgets/squish.dart';
 import 'tracing_module_models.dart';
 
@@ -19,6 +20,19 @@ abstract final class TraceInk {
   static const navy = Color(0xFF173A78);
   static const soft = Color(0xFF52607A);
   static const green = Color(0xFF2E9E5B);
+
+  /// Headings on the sky or a card: the designer's navy by day, the night
+  /// palette's ink in dark mode.
+  static Color heading(BuildContext context) {
+    final palette = KidSkyPalette.of(context);
+    return palette.dark ? palette.ink : navy;
+  }
+
+  /// Secondary words: [soft] by day, the night palette's quiet grey.
+  static Color body(BuildContext context) {
+    final palette = KidSkyPalette.of(context);
+    return palette.dark ? palette.quiet : soft;
+  }
 }
 
 /// Says [text] if the app's voice is on.
@@ -102,32 +116,42 @@ const _bubbleInks = [Color(0xFFE8455B), Color(0xFF3D72E5), Color(0xFFF5A623)];
 /* Background                                                                 */
 /* -------------------------------------------------------------------------- */
 
-/// Sky to pale, with soft clouds.
+/// Sky to pale, with soft clouds; the night sky of [KidSkyPalette] in dark
+/// mode, with the clouds faint.
 class TracingSky extends StatelessWidget {
   const TracingSky({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return const DecoratedBox(
+    final palette = KidSkyPalette.of(context);
+    return DecoratedBox(
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0xFF9FD8FF), Color(0xFFD6EEFF), Color(0xFFEAF7FF)],
-          stops: [0, 0.35, 1],
+          colors: palette.dark
+              ? [palette.skyTop, palette.skyBottom, palette.skyBottom]
+              : const [Color(0xFF9FD8FF), Color(0xFFD6EEFF), Color(0xFFEAF7FF)],
+          stops: const [0, 0.35, 1],
         ),
       ),
-      child: CustomPaint(painter: _Clouds(), size: Size.infinite),
+      child: CustomPaint(
+        painter: _Clouds(dark: palette.dark),
+        size: Size.infinite,
+      ),
     );
   }
 }
 
 class _Clouds extends CustomPainter {
-  const _Clouds();
+  const _Clouds({required this.dark});
+
+  final bool dark;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = Colors.white.withValues(alpha: 0.8);
+    final paint = Paint()
+      ..color = Colors.white.withValues(alpha: dark ? 0.06 : 0.8);
     void cloud(double x, double y, double r) {
       canvas
         ..drawCircle(Offset(x, y), r, paint)
@@ -141,7 +165,7 @@ class _Clouds extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Clouds oldDelegate) => false;
+  bool shouldRepaint(_Clouds oldDelegate) => oldDelegate.dark != dark;
 }
 
 /// Green hills with flowers, for the bottom of a screen.
@@ -210,7 +234,7 @@ class _HillsPainter extends CustomPainter {
 /* Buttons                                                                    */
 /* -------------------------------------------------------------------------- */
 
-/// A round white button: back, or the speaker.
+/// A round white button: back, or the speaker. The theme's card at night.
 class RoundButton extends StatelessWidget {
   const RoundButton({
     required this.child,
@@ -230,7 +254,7 @@ class RoundButton extends StatelessWidget {
     return Tooltip(
       message: tooltip,
       child: Material(
-        color: Colors.white,
+        color: KidSkyPalette.of(context).card,
         shape: const CircleBorder(),
         elevation: 3,
         shadowColor: TraceInk.navy.withValues(alpha: 0.25),
@@ -257,9 +281,11 @@ class BackRound extends StatelessWidget {
   Widget build(BuildContext context) => RoundButton(
     tooltip: 'Back',
     onTap: onTap,
-    child: const Icon(
+    child: Icon(
       Icons.arrow_back_rounded,
-      color: Color(0xFF2F6FED),
+      color: KidSkyPalette.of(context).dark
+          ? const Color(0xFF8FB4FF)
+          : const Color(0xFF2F6FED),
       size: 28,
     ),
   );
@@ -326,8 +352,8 @@ class TracingHeader extends StatelessWidget {
                       alignment: Alignment.centerLeft,
                       child: Text(
                         title,
-                        style: const TextStyle(
-                          color: TraceInk.navy,
+                        style: TextStyle(
+                          color: TraceInk.heading(context),
                           fontSize: 34,
                           fontWeight: FontWeight.w900,
                           height: 1.05,
@@ -337,8 +363,8 @@ class TracingHeader extends StatelessWidget {
                     const SizedBox(height: 4),
                     Text(
                       subtitle,
-                      style: const TextStyle(
-                        color: TraceInk.navy,
+                      style: TextStyle(
+                        color: TraceInk.heading(context),
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
                         height: 1.3,
@@ -396,7 +422,9 @@ class TracingProgressBar extends StatelessWidget {
     return Container(
       height: 10,
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.75),
+        color: KidSkyPalette.of(context).dark
+            ? Colors.white24
+            : Colors.white.withValues(alpha: 0.75),
         borderRadius: BorderRadius.circular(6),
       ),
       alignment: Alignment.centerLeft,
@@ -437,12 +465,14 @@ class CategoryIllustration extends StatelessWidget {
         return Stack(
           alignment: Alignment.center,
           children: [
-            // The cloud.
+            // The cloud; a faint one at night.
             Container(
               width: box.maxWidth * 0.92,
               height: box.maxHeight * 0.72,
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.7),
+                color: Colors.white.withValues(
+                  alpha: KidSkyPalette.of(context).dark ? 0.08 : 0.7,
+                ),
                 borderRadius: BorderRadius.circular(box.maxHeight),
               ),
             ),
@@ -533,6 +563,7 @@ class TracingCategoryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final style = CategoryStyle.of(category.key);
+    final palette = KidSkyPalette.of(context);
     final done = category.tracedCount;
     final total = category.itemCount;
 
@@ -548,10 +579,26 @@ class TracingCategoryCard extends StatelessWidget {
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: style.paper,
+              // At night the pastel paper becomes a wash of the button's
+              // colour over the theme's card.
+              colors: palette.dark
+                  ? [
+                      Color.alphaBlend(
+                        palette.wash(style.button),
+                        palette.card,
+                      ),
+                      Color.alphaBlend(
+                        style.button.withValues(alpha: 0.28),
+                        palette.card,
+                      ),
+                    ]
+                  : style.paper,
             ),
             borderRadius: BorderRadius.circular(26),
-            border: Border.all(color: Colors.white, width: 2),
+            border: Border.all(
+              color: palette.dark ? palette.line : Colors.white,
+              width: 2,
+            ),
             boxShadow: [
               BoxShadow(
                 color: style.button.withValues(alpha: 0.18),
@@ -578,8 +625,8 @@ class TracingCategoryCard extends StatelessWidget {
                       alignment: Alignment.centerLeft,
                       child: Text(
                         category.name,
-                        style: const TextStyle(
-                          color: TraceInk.navy,
+                        style: TextStyle(
+                          color: TraceInk.heading(context),
                           fontSize: 21,
                           fontWeight: FontWeight.w900,
                         ),
@@ -590,8 +637,8 @@ class TracingCategoryCard extends StatelessWidget {
                       style.subtitle,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: TraceInk.soft,
+                      style: TextStyle(
+                        color: TraceInk.body(context),
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
                         height: 1.25,
@@ -602,8 +649,8 @@ class TracingCategoryCard extends StatelessWidget {
                     const SizedBox(height: 6),
                     Text(
                       '$done of $total traced',
-                      style: const TextStyle(
-                        color: TraceInk.soft,
+                      style: TextStyle(
+                        color: TraceInk.body(context),
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
                       ),

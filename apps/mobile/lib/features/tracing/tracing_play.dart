@@ -8,6 +8,7 @@ import 'package:get/get.dart';
 
 import '../../core/audio/speech_service.dart';
 import '../../core/letterforms/glyph_text.dart';
+import '../../core/widgets/kid_sky.dart';
 import '../../core/widgets/kid_ui.dart';
 import '../activities/activity_controller.dart';
 import '../activities/activity_models.dart';
@@ -60,7 +61,8 @@ const _paints = [
   Color(0xFFAF52DE),
 ];
 
-/// The tube's colours. Fixed, not themed: this is paper a child writes on.
+/// The tube's colours. Fixed, not themed: they read on the day paper and on
+/// the night one alike.
 const _outline = Color(0xFF8E9BEA);
 const _dot = Color(0xFFB9C1F5);
 const _start = Color(0xFF2EC4A0);
@@ -440,6 +442,7 @@ class _Strip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = KidSkyPalette.of(context);
     return SizedBox(
       height: 58,
       child: ListView.separated(
@@ -467,7 +470,9 @@ class _Strip extends StatelessWidget {
                     : isDone
                     ? KidPalette.mint.withValues(alpha: 0.15)
                     : isOpen
-                    ? Colors.white
+                    ? palette.card
+                    : palette.dark
+                    ? Colors.white10
                     : const Color(0xFFF0EEF6),
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
@@ -475,6 +480,8 @@ class _Strip extends StatelessWidget {
                       ? Colors.transparent
                       : isDone
                       ? KidPalette.mint.withValues(alpha: 0.6)
+                      : palette.dark
+                      ? palette.line
                       : const Color(0xFFE3E0EE),
                   width: 1.5,
                 ),
@@ -503,16 +510,20 @@ class _Strip extends StatelessWidget {
                           color: isHere
                               ? Colors.white
                               : isDone
-                              ? const Color(0xFF14876B)
+                              ? palette.lift(const Color(0xFF14876B), 0.45)
+                              : palette.dark
+                              ? palette.ink
                               : const Color(0xFF3A3F5C),
                         ),
                       ),
                     )
                   else
-                    const Icon(
+                    Icon(
                       Icons.lock_rounded,
                       size: 18,
-                      color: Color(0xFFA9A6BC),
+                      color: palette.dark
+                          ? palette.quiet
+                          : const Color(0xFFA9A6BC),
                     ),
                   if (isDone && !isHere)
                     const Positioned(
@@ -641,14 +652,18 @@ class _RoundButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = KidSkyPalette.of(context);
     return Tooltip(
       message: tooltip,
       child: Material(
-        color: filled ? KidPalette.violet : Colors.white,
+        color: filled ? KidPalette.violet : palette.card,
         shape: CircleBorder(
           side: filled
               ? BorderSide.none
-              : const BorderSide(color: Color(0xFFE3E0EE), width: 1.5),
+              : BorderSide(
+                  color: palette.dark ? palette.line : const Color(0xFFE3E0EE),
+                  width: 1.5,
+                ),
         ),
         child: InkWell(
           customBorder: const CircleBorder(),
@@ -658,7 +673,7 @@ class _RoundButton extends StatelessWidget {
             height: 52,
             child: Icon(
               icon,
-              color: filled ? Colors.white : KidPalette.violet,
+              color: filled ? Colors.white : palette.lift(KidPalette.violet),
               size: 26,
             ),
           ),
@@ -669,7 +684,8 @@ class _RoundButton extends StatelessWidget {
 }
 
 /// The tracing card: soft sky above, sand below, like the page of a picture
-/// book, so the white tube stands out.
+/// book, so the white tube stands out. At night the same page by moonlight:
+/// the night sky down to a faint sand, where the white tube stands out too.
 class _Card extends StatelessWidget {
   const _Card({required this.child});
 
@@ -677,16 +693,26 @@ class _Card extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = KidSkyPalette.of(context);
     return Container(
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
+        gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0xFFE3F4FF), Color(0xFFF4FAFF), Color(0xFFFFF4DF)],
-          stops: [0, 0.6, 1],
+          colors: palette.dark
+              ? [
+                  palette.skyTop,
+                  palette.card,
+                  Color.alphaBlend(palette.wash(KidPalette.sun), palette.card),
+                ]
+              : const [Color(0xFFE3F4FF), Color(0xFFF4FAFF), Color(0xFFFFF4DF)],
+          stops: const [0, 0.6, 1],
         ),
         borderRadius: BorderRadius.circular(28),
-        border: Border.all(color: const Color(0xFFDDE6F5), width: 1.5),
+        border: Border.all(
+          color: palette.dark ? palette.line : const Color(0xFFDDE6F5),
+          width: 1.5,
+        ),
         boxShadow: [
           BoxShadow(
             color: KidPalette.violet.withValues(alpha: 0.08),
@@ -710,6 +736,7 @@ class _PaintBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final dark = KidSkyPalette.of(context).dark;
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
@@ -731,9 +758,10 @@ class _PaintBox extends StatelessWidget {
                       colors: [Color.lerp(colour, Colors.white, 0.4)!, colour],
                     ),
                     border: Border.all(
+                      // The chosen paint's ring must show on a dark page too.
                       color: colour == selected
-                          ? const Color(0xFF3A3F5C)
-                          : Colors.white,
+                          ? (dark ? Colors.white : const Color(0xFF3A3F5C))
+                          : (dark ? Colors.white24 : Colors.white),
                       width: 3,
                     ),
                     boxShadow: [

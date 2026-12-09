@@ -10,6 +10,7 @@ import '../../core/assets/app_assets.dart';
 import '../../core/audio/speech_service.dart';
 import '../../core/letterforms/glyph_text.dart';
 import '../../core/letterforms/letterforms.dart';
+import '../../core/widgets/kid_sky.dart';
 import '../../core/widgets/kid_ui.dart';
 import '../../core/widgets/youtube_guard.dart';
 import 'lesson_video.dart';
@@ -73,6 +74,15 @@ abstract final class _Ink {
   static const green = Color(0xFF57C878);
   static const grey = Color(0xFF98A4B7);
   static const lilac = Color(0xFFF1EEFF);
+
+  /// Words on the page and its cards: navy by day, the night palette's ink
+  /// in dark mode, where the cards are the theme's own.
+  static Color text(KidSkyPalette palette) => palette.dark ? palette.ink : navy;
+
+  /// A card: white (at [alpha]) by day, the theme's card at night.
+  static Color card(KidSkyPalette palette, [double alpha = 1]) => palette.dark
+      ? palette.card.withValues(alpha: math.max(alpha, 0.94))
+      : Colors.white.withValues(alpha: alpha);
 }
 
 Color _letterColour(String categoryKey) => switch (categoryKey) {
@@ -104,6 +114,8 @@ class _TracingLessonViewState extends State<TracingLessonView>
       Get.isRegistered<SpeechService>() ? Get.find<SpeechService>() : null;
 
   void _say(String text) => unawaited(_voice?.say(text));
+
+  KidSkyPalette get _palette => KidSkyPalette.of(context);
 
   @override
   void initState() {
@@ -261,7 +273,11 @@ class _TracingLessonViewState extends State<TracingLessonView>
         if (!didPop && _fullscreen) unawaited(_setFullscreen(false));
       },
       child: Scaffold(
-        backgroundColor: _fullscreen ? Colors.black : const Color(0xFFDFF4FF),
+        backgroundColor: _fullscreen
+            ? Colors.black
+            : _palette.dark
+            ? _palette.skyBottom
+            : const Color(0xFFDFF4FF),
         body: Stack(
           children: [
             Positioned.fill(
@@ -376,7 +392,7 @@ class _TracingLessonViewState extends State<TracingLessonView>
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.88),
+                color: _Ink.card(_palette, 0.88),
                 borderRadius: BorderRadius.circular(26),
               ),
               child: Column(
@@ -395,8 +411,8 @@ class _TracingLessonViewState extends State<TracingLessonView>
                           const TextSpan(text: '!'),
                         ],
                       ),
-                      style: const TextStyle(
-                        color: _Ink.navy,
+                      style: TextStyle(
+                        color: _Ink.text(_palette),
                         fontSize: 21,
                         fontWeight: FontWeight.w800,
                         height: 1.1,
@@ -404,12 +420,12 @@ class _TracingLessonViewState extends State<TracingLessonView>
                     ),
                   ),
                   const SizedBox(height: 2),
-                  const FittedBox(
+                  FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Text(
                       'Watch carefully and learn how to write it.',
                       style: TextStyle(
-                        color: _Ink.navy,
+                        color: _Ink.text(_palette),
                         fontSize: 12.5,
                         fontWeight: FontWeight.w600,
                       ),
@@ -473,8 +489,9 @@ class _TracingLessonViewState extends State<TracingLessonView>
     return Container(
       padding: EdgeInsets.all(pad),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.96),
+        color: _Ink.card(_palette, 0.96),
         borderRadius: BorderRadius.circular(28),
+        border: _palette.dark ? Border.all(color: _palette.line) : null,
         boxShadow: [
           BoxShadow(
             color: _Ink.navy.withValues(alpha: 0.10),
@@ -525,7 +542,9 @@ class _TracingLessonViewState extends State<TracingLessonView>
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 12),
         decoration: BoxDecoration(
-          color: const Color(0xFFFFEEF0),
+          color: _palette.dark
+              ? _palette.wash(_Ink.coral)
+              : const Color(0xFFFFEEF0),
           borderRadius: BorderRadius.circular(18),
         ),
         child: Row(
@@ -535,9 +554,9 @@ class _TracingLessonViewState extends State<TracingLessonView>
                 error,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12.5,
-                  color: Color(0xFFB4233A),
+                  color: _palette.lift(const Color(0xFFB4233A), 0.5),
                 ),
               ),
             ),
@@ -551,7 +570,9 @@ class _TracingLessonViewState extends State<TracingLessonView>
     }
 
     return Material(
-      color: _Ink.lilac,
+      color: _palette.dark
+          ? _palette.wash(const Color(0xFF7B5CF0))
+          : _Ink.lilac,
       borderRadius: BorderRadius.circular(18),
       child: InkWell(
         borderRadius: BorderRadius.circular(18),
@@ -563,8 +584,8 @@ class _TracingLessonViewState extends State<TracingLessonView>
               width: 40,
               height: 40,
               padding: const EdgeInsets.all(7),
-              decoration: const BoxDecoration(
-                color: Colors.white,
+              decoration: BoxDecoration(
+                color: _Ink.card(_palette),
                 shape: BoxShape.circle,
               ),
               child: SvgPicture.asset(
@@ -580,8 +601,8 @@ class _TracingLessonViewState extends State<TracingLessonView>
                 _instruction,
                 textAlign: TextAlign.center,
                 maxLines: 2,
-                style: const TextStyle(
-                  color: _Ink.navy,
+                style: TextStyle(
+                  color: _Ink.text(_palette),
                   fontSize: 15.5,
                   fontWeight: FontWeight.w800,
                 ),
@@ -608,7 +629,9 @@ class _TracingLessonViewState extends State<TracingLessonView>
 
     return Container(
       decoration: BoxDecoration(
-        color: const Color(0xFFE3E7EE),
+        color: _palette.dark
+            ? Theme.of(context).colorScheme.surfaceContainerHighest
+            : const Color(0xFFE3E7EE),
         borderRadius: BorderRadius.circular(18),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -623,7 +646,7 @@ class _TracingLessonViewState extends State<TracingLessonView>
           else
             SvgPicture.asset(LessonIcons.lock, width: 30),
           const SizedBox(width: 12),
-          const Expanded(
+          Expanded(
             child: FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
@@ -631,7 +654,9 @@ class _TracingLessonViewState extends State<TracingLessonView>
                 'Watch the video to unlock tracing',
                 maxLines: 1,
                 style: TextStyle(
-                  color: Color(0xFF7C879B),
+                  color: _palette.dark
+                      ? _palette.quiet
+                      : const Color(0xFF7C879B),
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
                 ),
@@ -766,6 +791,8 @@ class _TracingLessonViewState extends State<TracingLessonView>
         activeTrackColor: light ? Colors.white : _Ink.coral,
         inactiveTrackColor: light
             ? Colors.white.withValues(alpha: 0.35)
+            : _palette.dark
+            ? Colors.white24
             : const Color(0xFFDDE3EE),
         thumbColor: light ? Colors.white : _Ink.coral,
         overlayShape: SliderComponentShape.noOverlay,
@@ -814,15 +841,15 @@ class _TracingLessonViewState extends State<TracingLessonView>
                       vertical: 10,
                     ),
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.92),
+                      color: _Ink.card(_palette, 0.92),
                       borderRadius: BorderRadius.circular(24),
                     ),
                     child: Text(
                       'Let’s Learn $_subject!',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: _Ink.navy,
+                      style: TextStyle(
+                        color: _Ink.text(_palette),
                         fontSize: 18,
                         fontWeight: FontWeight.w800,
                       ),
@@ -835,7 +862,7 @@ class _TracingLessonViewState extends State<TracingLessonView>
             Container(
               padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.94),
+                color: _Ink.card(_palette, 0.94),
                 borderRadius: BorderRadius.circular(30),
               ),
               child: Row(
@@ -850,8 +877,8 @@ class _TracingLessonViewState extends State<TracingLessonView>
                   const SizedBox(width: 10),
                   Text(
                     '${clock(_dragging ?? _video.position)} / ${clock(_video.duration)}',
-                    style: const TextStyle(
-                      color: _Ink.navy,
+                    style: TextStyle(
+                      color: _Ink.text(_palette),
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
                     ),
@@ -872,9 +899,9 @@ class _TracingLessonViewState extends State<TracingLessonView>
                   IconButton(
                     onPressed: () => unawaited(_setFullscreen(false)),
                     tooltip: 'Leave full screen',
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.fullscreen_exit_rounded,
-                      color: _Ink.navy,
+                      color: _Ink.text(_palette),
                       size: 32,
                     ),
                   ),
@@ -890,7 +917,7 @@ class _TracingLessonViewState extends State<TracingLessonView>
   /// Over the finished video: Great Job!, and the way to watch it again.
   Widget _doneCard() {
     return ColoredBox(
-      color: Colors.white.withValues(alpha: 0.93),
+      color: _Ink.card(_palette, 0.93),
       child: ScaleTransition(
         scale: CurvedAnimation(parent: _celebrate, curve: Curves.elasticOut),
         child: Center(
@@ -914,8 +941,8 @@ class _TracingLessonViewState extends State<TracingLessonView>
                   const SizedBox(height: 8),
                   Text(
                     _unlocked ? 'Great Job!' : 'Well watched!',
-                    style: const TextStyle(
-                      color: _Ink.navy,
+                    style: TextStyle(
+                      color: _Ink.text(_palette),
                       fontSize: 26,
                       fontWeight: FontWeight.w900,
                     ),
@@ -926,8 +953,8 @@ class _TracingLessonViewState extends State<TracingLessonView>
                         : _unlocked
                         ? 'Now it is your turn to trace.'
                         : 'Saving…',
-                    style: const TextStyle(
-                      color: _Ink.navy,
+                    style: TextStyle(
+                      color: _Ink.text(_palette),
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
                     ),
@@ -951,7 +978,7 @@ class _TracingLessonViewState extends State<TracingLessonView>
   /// and an adult's word that it has been watched.
   Widget _stuckCard() {
     return ColoredBox(
-      color: Colors.white,
+      color: _Ink.card(_palette),
       child: Center(
         child: FittedBox(
           fit: BoxFit.scaleDown,
@@ -960,10 +987,10 @@ class _TracingLessonViewState extends State<TracingLessonView>
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text(
+                Text(
                   'This video is not playing here.',
                   style: TextStyle(
-                    color: _Ink.navy,
+                    color: _Ink.text(_palette),
                     fontSize: 15,
                     fontWeight: FontWeight.w800,
                   ),
@@ -1001,26 +1028,40 @@ class _Sky extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const DecoratedBox(
+    // At night: the night sky, down to a dark grass.
+    final palette = KidSkyPalette.of(context);
+    return DecoratedBox(
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0xFFBFE8FF), Color(0xFFE6F7FF), Color(0xFFCDEFB4)],
-          stops: [0, 0.42, 1],
+          colors: palette.dark
+              ? [
+                  palette.skyTop,
+                  palette.skyBottom,
+                  Color.alphaBlend(palette.wash(_Ink.green), palette.skyBottom),
+                ]
+              : const [Color(0xFFBFE8FF), Color(0xFFE6F7FF), Color(0xFFCDEFB4)],
+          stops: const [0, 0.42, 1],
         ),
       ),
-      child: CustomPaint(painter: _CloudPainter(), size: Size.infinite),
+      child: CustomPaint(
+        painter: _CloudPainter(dark: palette.dark),
+        size: Size.infinite,
+      ),
     );
   }
 }
 
 class _CloudPainter extends CustomPainter {
-  const _CloudPainter();
+  const _CloudPainter({required this.dark});
+
+  final bool dark;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = Colors.white.withValues(alpha: 0.85);
+    final paint = Paint()
+      ..color = Colors.white.withValues(alpha: dark ? 0.06 : 0.85);
     void cloud(double x, double y, double r) {
       canvas
         ..drawCircle(Offset(x, y), r, paint)
@@ -1034,7 +1075,7 @@ class _CloudPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_CloudPainter oldDelegate) => false;
+  bool shouldRepaint(_CloudPainter oldDelegate) => oldDelegate.dark != dark;
 }
 
 /// The letter as a fat, bright sticker: coloured, with a thick white edge.
@@ -1113,7 +1154,7 @@ class _RoundSvg extends StatelessWidget {
     return Tooltip(
       message: tooltip,
       child: Material(
-        color: Colors.white,
+        color: _Ink.card(KidSkyPalette.of(context)),
         shape: const CircleBorder(),
         elevation: 3,
         shadowColor: _Ink.navy.withValues(alpha: 0.3),
@@ -1208,21 +1249,24 @@ class _TimeChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = KidSkyPalette.of(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: const Color(0xFFEFF2F8),
+        color: palette.dark
+            ? Theme.of(context).colorScheme.surfaceContainerHighest
+            : const Color(0xFFEFF2F8),
         borderRadius: BorderRadius.circular(14),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.timer_outlined, size: 18, color: _Ink.navy),
+          Icon(Icons.timer_outlined, size: 18, color: _Ink.text(palette)),
           const SizedBox(width: 6),
           Text(
             text,
-            style: const TextStyle(
-              color: _Ink.navy,
+            style: TextStyle(
+              color: _Ink.text(palette),
               fontWeight: FontWeight.w800,
             ),
           ),
@@ -1242,13 +1286,16 @@ class _Steps extends StatelessWidget {
   Widget build(BuildContext context) {
     // Once watched — or watching again — tracing is the step they are on.
     final current = watched ? 1 : 0;
+    final palette = KidSkyPalette.of(context);
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: _Ink.card(palette),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE8ECF3)),
+        border: Border.all(
+          color: palette.dark ? palette.line : const Color(0xFFE8ECF3),
+        ),
       ),
       child: Row(
         children: [
@@ -1295,11 +1342,16 @@ class _Step extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // The bright green and sun stay; the greys and the pale green follow the
+    // theme, and words on them take its ink.
+    final palette = KidSkyPalette.of(context);
+    final waiting = palette.dark ? Colors.white12 : const Color(0xFFDDE2EA);
+    final waitingInk = palette.dark ? palette.quiet : const Color(0xFF6B7891);
     final fill = done
         ? _Ink.green
         : active
         ? _Ink.sun
-        : const Color(0xFFDDE2EA);
+        : waiting;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -1320,7 +1372,7 @@ class _Step extends StatelessWidget {
               : Text(
                   '$number',
                   style: TextStyle(
-                    color: active ? _Ink.navy : const Color(0xFF6B7891),
+                    color: active ? _Ink.navy : waitingInk,
                     fontSize: 18,
                     fontWeight: FontWeight.w900,
                   ),
@@ -1333,14 +1385,20 @@ class _Step extends StatelessWidget {
             color: active
                 ? _Ink.sun
                 : done
-                ? const Color(0xFFDDF5E5)
-                : const Color(0xFFEEF1F5),
+                ? (palette.dark
+                      ? palette.wash(_Ink.green)
+                      : const Color(0xFFDDF5E5))
+                : (palette.dark ? Colors.white12 : const Color(0xFFEEF1F5)),
             borderRadius: BorderRadius.circular(12),
           ),
           child: Text(
             label,
             style: TextStyle(
-              color: active || done ? _Ink.navy : const Color(0xFF6B7891),
+              color: active
+                  ? _Ink.navy
+                  : done
+                  ? _Ink.text(palette)
+                  : waitingInk,
               fontSize: 13,
               fontWeight: FontWeight.w800,
             ),
@@ -1363,7 +1421,13 @@ class _Dashes extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             for (var i = 0; i < count; i++)
-              Container(width: 4, height: 2, color: const Color(0xFFC3CAD6)),
+              Container(
+                width: 4,
+                height: 2,
+                color: KidSkyPalette.of(context).dark
+                    ? Colors.white24
+                    : const Color(0xFFC3CAD6),
+              ),
           ],
         );
       },

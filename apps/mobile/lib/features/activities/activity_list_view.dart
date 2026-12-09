@@ -4,6 +4,8 @@ import 'package:get/get.dart';
 import '../../core/routes/app_pages.dart';
 import '../../core/theme/kid_icons.dart';
 import '../../core/theme/play_palette.dart';
+import '../../core/widgets/kid_sky.dart';
+import '../../core/widgets/kid_ui.dart';
 import '../../core/widgets/squish.dart';
 import '../../core/widgets/async_view.dart';
 import 'activity_controller.dart';
@@ -115,6 +117,7 @@ class _PageTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = KidSkyPalette.of(context);
     final tone = toneFor(activity.title);
 
     return Padding(
@@ -132,8 +135,9 @@ class _PageTile extends StatelessWidget {
             //
             // A pastel wash with its own dark ink is readable whatever the
             // theme, because neither half depends on it — the same pairing the
-            // shelf and the chapter list already use.
-            color: tone.wash,
+            // shelf and the chapter list already use. At night the wash is a
+            // faint one of the tone and its inks are lifted to match.
+            color: tone.washIn(palette),
             borderRadius: BorderRadius.circular(22),
             boxShadow: [
               BoxShadow(
@@ -150,14 +154,16 @@ class _PageTile extends StatelessWidget {
                 width: 54,
                 height: 54,
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.7),
+                  color: Colors.white.withValues(
+                    alpha: palette.dark ? 0.08 : 0.7,
+                  ),
                   borderRadius: BorderRadius.circular(18),
                 ),
                 alignment: Alignment.center,
                 child: KidIcon(
                   glyphForActivity(activity.type),
                   size: 30,
-                  color: tone.ink,
+                  color: tone.inkIn(palette),
                 ),
               ),
               const SizedBox(width: 14),
@@ -170,7 +176,7 @@ class _PageTile extends StatelessWidget {
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w700,
                         // Stated, never inherited — see the card colour above.
-                        color: tone.deep,
+                        color: tone.deepIn(palette),
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -179,13 +185,13 @@ class _PageTile extends StatelessWidget {
                           ? '${activity.content!.itemCount} questions'
                           : '${activity.content!.itemCount} cards to look at',
                       style: theme.textTheme.bodySmall?.copyWith(
-                        color: tone.ink,
+                        color: tone.inkIn(palette),
                       ),
                     ),
                   ],
                 ),
               ),
-              Icon(Icons.chevron_right_rounded, color: tone.ink),
+              Icon(Icons.chevron_right_rounded, color: tone.inkIn(palette)),
             ],
           ),
         ),

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
+import '../../core/widgets/kid_sky.dart';
 import '../../core/widgets/sticker_text.dart';
 
 /// The timetable's look, from the designer's reference: a sky header with a
@@ -37,6 +38,30 @@ abstract final class TimetableInk {
   static const line = Color(0xFFE3EAF6);
   static const snack = Color(0xFFFFF4D6);
   static const snackInk = Color(0xFFE8890C);
+
+  // The same, for the theme the app is in: the designer's colours above in
+  // light, the night sky's (see [KidSkyPalette]) in dark.
+  static bool dark(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark;
+
+  /// Headings: navy, or white at night.
+  static Color navyOf(BuildContext context) =>
+      dark(context) ? KidSkyPalette.of(context).ink : navy;
+  static Color quietOf(BuildContext context) =>
+      dark(context) ? KidSkyPalette.of(context).quiet : quiet;
+  static Color lineOf(BuildContext context) =>
+      dark(context) ? KidSkyPalette.of(context).line : line;
+  static Color skyTopOf(BuildContext context) =>
+      dark(context) ? KidSkyPalette.of(context).skyTop : skyTop;
+  static Color skyBottomOf(BuildContext context) => dark(context)
+      ? Color.lerp(skyTopOf(context), pageOf(context), 0.5)!
+      : skyBottom;
+  static Color pageOf(BuildContext context) =>
+      dark(context) ? KidSkyPalette.of(context).skyBottom : page;
+
+  /// What is white in the design: buttons, day pills, the sheet.
+  static Color cardOf(BuildContext context) =>
+      dark(context) ? KidSkyPalette.of(context).card : Colors.white;
 }
 
 /// One subject's colours: the picture tile's, and the card's wash.
@@ -59,6 +84,14 @@ class SubjectColours {
   ];
 
   static SubjectColours at(int index) => all[index % all.length];
+
+  /// The card's wash and edge for the theme: the pastels as designed, a wash
+  /// of the subject's colour at night.
+  Color washOf(BuildContext context) => KidSkyPalette.of(context).dark
+      ? KidSkyPalette.of(context).wash(tile)
+      : wash;
+  Color edgeOf(BuildContext context) =>
+      KidSkyPalette.of(context).dark ? tile.withValues(alpha: 0.35) : edge;
 }
 
 /// The picture for a subject, from what it is called: a book for a language,
@@ -153,18 +186,25 @@ class TimetableHeader extends StatelessWidget {
             label: 'Back',
             excludeSemantics: true,
             child: Material(
-              color: Colors.white,
+              color: TimetableInk.cardOf(context),
               shape: const CircleBorder(),
               elevation: 2,
               shadowColor: const Color(0x331D2560),
               child: InkWell(
                 customBorder: const CircleBorder(),
                 onTap: onBack,
-                child: const SizedBox(
+                child: SizedBox(
                   width: 48,
                   height: 48,
                   child: Center(
-                    child: TimetableIcon(TimetableArt.back, size: 24),
+                    // The arrow is drawn navy; white at night.
+                    child: TimetableIcon(
+                      TimetableArt.back,
+                      size: 24,
+                      colour: TimetableInk.dark(context)
+                          ? TimetableInk.navyOf(context)
+                          : null,
+                    ),
                   ),
                 ),
               ),
@@ -182,7 +222,7 @@ class TimetableHeader extends StatelessWidget {
                     child: Text(
                       'Timetable',
                       style: theme.textTheme.headlineMedium?.copyWith(
-                        color: TimetableInk.navy,
+                        color: TimetableInk.navyOf(context),
                         fontWeight: FontWeight.w800,
                       ),
                     ),
@@ -191,7 +231,7 @@ class TimetableHeader extends StatelessWidget {
                   Text(
                     subtitle,
                     style: theme.textTheme.bodyMedium?.copyWith(
-                      color: TimetableInk.quiet,
+                      color: TimetableInk.quietOf(context),
                       height: 1.3,
                     ),
                   ),
@@ -355,10 +395,18 @@ class DayPill extends StatelessWidget {
         type: MaterialType.transparency,
         child: Ink(
           decoration: BoxDecoration(
-            color: selected ? TimetableInk.dayPicked : Colors.white,
+            color: selected
+                ? (TimetableInk.dark(context)
+                      ? KidSkyPalette.of(
+                          context,
+                        ).wash(TimetableInk.dayPickedEdge)
+                      : TimetableInk.dayPicked)
+                : TimetableInk.cardOf(context),
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
-              color: selected ? TimetableInk.dayPickedEdge : TimetableInk.line,
+              color: selected
+                  ? TimetableInk.dayPickedEdge
+                  : TimetableInk.lineOf(context),
             ),
             boxShadow: const [
               BoxShadow(
@@ -394,7 +442,7 @@ class DayPill extends StatelessWidget {
                   Text(
                     label,
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      color: TimetableInk.navy,
+                      color: TimetableInk.navyOf(context),
                       fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
                     ),
                   ),
@@ -524,9 +572,9 @@ class SubjectCard extends StatelessWidget {
         type: MaterialType.transparency,
         child: Ink(
           decoration: BoxDecoration(
-            color: colours.wash,
+            color: colours.washOf(context),
             borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: colours.edge),
+            border: Border.all(color: colours.edgeOf(context)),
           ),
           child: InkWell(
             borderRadius: BorderRadius.circular(22),
@@ -540,7 +588,7 @@ class SubjectCard extends StatelessWidget {
                     width: 1,
                     height: 60,
                     margin: const EdgeInsets.symmetric(horizontal: 14),
-                    color: colours.edge,
+                    color: colours.edgeOf(context),
                   ),
                   Expanded(
                     child: Column(
@@ -551,7 +599,7 @@ class SubjectCard extends StatelessWidget {
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.titleLarge?.copyWith(
-                            color: TimetableInk.navy,
+                            color: TimetableInk.navyOf(context),
                             fontWeight: FontWeight.w800,
                             height: 1.15,
                           ),
@@ -570,9 +618,9 @@ class SubjectCard extends StatelessWidget {
                     ),
                   ),
                   if (onTap != null)
-                    const Icon(
+                    Icon(
                       Icons.chevron_right_rounded,
-                      color: TimetableInk.navy,
+                      color: TimetableInk.navyOf(context),
                     ),
                 ],
               ),
@@ -598,7 +646,7 @@ class _Line extends StatelessWidget {
         if (asset != null)
           TimetableIcon(asset!, size: 18)
         else
-          Icon(icon, size: 18, color: TimetableInk.quiet),
+          Icon(icon, size: 18, color: TimetableInk.quietOf(context)),
         const SizedBox(width: 8),
         Expanded(
           child: Text(
@@ -606,7 +654,7 @@ class _Line extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-              color: TimetableInk.quiet,
+              color: TimetableInk.quietOf(context),
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
@@ -632,9 +680,9 @@ class FreePeriodCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.6),
+          color: TimetableInk.cardOf(context).withValues(alpha: 0.6),
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: TimetableInk.line),
+          border: Border.all(color: TimetableInk.lineOf(context)),
         ),
         child: Row(
           children: [
@@ -642,16 +690,16 @@ class FreePeriodCard extends StatelessWidget {
             const SizedBox(width: 8),
             Text(
               time,
-              style: Theme.of(
-                context,
-              ).textTheme.bodyMedium?.copyWith(color: TimetableInk.quiet),
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: TimetableInk.quietOf(context),
+              ),
             ),
             const Spacer(),
             Text(
               'Free',
-              style: Theme.of(
-                context,
-              ).textTheme.titleSmall?.copyWith(color: TimetableInk.quiet),
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                color: TimetableInk.quietOf(context),
+              ),
             ),
           ],
         ),
@@ -678,7 +726,9 @@ class BreakBanner extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-          color: TimetableInk.snack,
+          color: TimetableInk.dark(context)
+              ? KidSkyPalette.of(context).wash(TimetableInk.snackInk)
+              : TimetableInk.snack,
           borderRadius: BorderRadius.circular(999),
         ),
         child: Row(
@@ -706,7 +756,7 @@ class BreakBanner extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.titleMedium?.copyWith(
-                  color: TimetableInk.navy,
+                  color: TimetableInk.navyOf(context),
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),

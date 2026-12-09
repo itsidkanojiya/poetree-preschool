@@ -509,7 +509,10 @@ class _Caption extends StatelessWidget {
         textAlign: TextAlign.center,
         style: theme.textTheme.titleLarge?.copyWith(
           fontWeight: FontWeight.w800,
-          color: Color.lerp(colour, Colors.black, 0.25),
+          // Darkened for the day paper; lightened for the night one.
+          color: theme.brightness == Brightness.dark
+              ? Color.lerp(colour, Colors.white, 0.4)
+              : Color.lerp(colour, Colors.black, 0.25),
         ),
       ),
     );

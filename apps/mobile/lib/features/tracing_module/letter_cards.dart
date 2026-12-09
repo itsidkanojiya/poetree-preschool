@@ -6,6 +6,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../../core/assets/app_assets.dart';
 import '../../core/letterforms/glyph_text.dart';
 import '../../core/letterforms/letterforms.dart';
+import '../../core/widgets/kid_sky.dart';
 import '../../core/widgets/squish.dart';
 import '../tracing/trace_lessons.dart';
 import 'learning_card.dart';
@@ -474,14 +475,26 @@ class LettersBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // The banner is a card: the theme's own at night. The letter cards below
+    // keep their bright papers.
+    final palette = KidSkyPalette.of(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
       child: Container(
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
         decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [Color(0xFFFFFFFF), Color(0xFFF4F0FF)],
+          gradient: LinearGradient(
+            colors: palette.dark
+                ? [
+                    palette.card,
+                    Color.alphaBlend(
+                      palette.wash(const Color(0xFF7B4FE0)),
+                      palette.card,
+                    ),
+                  ]
+                : const [Color(0xFFFFFFFF), Color(0xFFF4F0FF)],
           ),
+          border: palette.dark ? Border.all(color: palette.line) : null,
           borderRadius: BorderRadius.circular(24),
           boxShadow: [
             BoxShadow(
@@ -504,8 +517,8 @@ class LettersBanner extends StatelessWidget {
                     alignment: Alignment.centerLeft,
                     child: Text(
                       'Let’s Learn $_noun!',
-                      style: const TextStyle(
-                        color: _navy,
+                      style: TextStyle(
+                        color: TraceInk.heading(context),
                         fontSize: 20,
                         fontWeight: FontWeight.w900,
                       ),
@@ -514,8 +527,8 @@ class LettersBanner extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     'Choose a $_one to start learning.',
-                    style: const TextStyle(
-                      color: Color(0xFF52607A),
+                    style: TextStyle(
+                      color: TraceInk.body(context),
                       fontSize: 13.5,
                       fontWeight: FontWeight.w600,
                     ),
@@ -529,7 +542,9 @@ class LettersBanner extends StatelessWidget {
                           child: LinearProgressIndicator(
                             value: total == 0 ? 0 : learned / total,
                             minHeight: 8,
-                            backgroundColor: const Color(0xFFE6E9F2),
+                            backgroundColor: palette.dark
+                                ? Colors.white24
+                                : const Color(0xFFE6E9F2),
                             valueColor: const AlwaysStoppedAnimation(_green),
                           ),
                         ),
@@ -537,8 +552,8 @@ class LettersBanner extends StatelessWidget {
                       const SizedBox(width: 10),
                       Text(
                         '$learned / $total learned',
-                        style: const TextStyle(
-                          color: _navy,
+                        style: TextStyle(
+                          color: TraceInk.heading(context),
                           fontSize: 12.5,
                           fontWeight: FontWeight.w800,
                         ),

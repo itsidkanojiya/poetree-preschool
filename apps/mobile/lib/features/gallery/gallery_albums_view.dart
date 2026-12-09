@@ -154,7 +154,7 @@ class _AlbumCard extends StatelessWidget {
         onTap: onTap,
         child: Container(
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: GalleryInk.surfaceOf(context),
             borderRadius: BorderRadius.circular(18),
             border: Border.all(
               color: current ? GalleryInk.violet : Colors.transparent,
@@ -191,15 +191,15 @@ class _AlbumCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w800,
-                        color: GalleryInk.ink,
+                        color: GalleryInk.inkOf(context),
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       '$items ${items == 1 ? 'item' : 'items'}',
-                      style: Theme.of(
-                        context,
-                      ).textTheme.bodySmall?.copyWith(color: GalleryInk.muted),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: GalleryInk.mutedOf(context),
+                      ),
                     ),
                   ],
                 ),

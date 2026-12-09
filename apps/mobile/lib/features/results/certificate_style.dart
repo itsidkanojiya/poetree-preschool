@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
+import '../../core/widgets/kid_sky.dart';
 import '../tracing_module/tracing_ui.dart';
 
 /// The certificates screens' look, from the designer's reference: a sky with
@@ -34,6 +35,40 @@ abstract final class CertificateInk {
   static const printWash = Color(0xFFEDE9FE);
   static const printInk = Color(0xFF5B3FD9);
   static const share = Color(0xFF4F2EE8);
+
+  // The same, for the theme the app is in: as above in light, the night
+  // sky's (see [KidSkyPalette]) in dark.
+  static Color navyOf(BuildContext context) {
+    final sky = KidSkyPalette.of(context);
+    return sky.dark ? sky.ink : navy;
+  }
+
+  static Color quietOf(BuildContext context) {
+    final sky = KidSkyPalette.of(context);
+    return sky.dark ? sky.quiet : quiet;
+  }
+
+  static Color cardOf(BuildContext context) {
+    final sky = KidSkyPalette.of(context);
+    return sky.dark ? sky.card : card;
+  }
+
+  static Color lineOf(BuildContext context) {
+    final sky = KidSkyPalette.of(context);
+    return sky.dark ? sky.line : line;
+  }
+
+  /// Print's button: lilac with indigo words, or a wash of the indigo with
+  /// white words at night (the deep indigo sinks into a dark card).
+  static Color printWashOf(BuildContext context) {
+    final sky = KidSkyPalette.of(context);
+    return sky.dark ? sky.wash(printInk) : printWash;
+  }
+
+  static Color printInkOf(BuildContext context) {
+    final sky = KidSkyPalette.of(context);
+    return sky.dark ? sky.ink : printInk;
+  }
 }
 
 /// What one kind of certificate looks like: gold for an achievement, blue for
@@ -60,6 +95,12 @@ class CertificateKind {
   /// The light fill behind the thumbnail and the badge.
   final Color wash;
   final String icon;
+
+  /// [wash] for the theme: a wash of [colour] at night.
+  Color washOf(BuildContext context) {
+    final sky = KidSkyPalette.of(context);
+    return sky.dark ? sky.wash(colour) : wash;
+  }
 
   static const achievement = CertificateKind._(
     category: 'ACHIEVEMENT',
@@ -111,7 +152,7 @@ class CertificateIcon extends StatelessWidget {
     width: size,
     height: size,
     colorFilter: ColorFilter.mode(
-      colour ?? CertificateInk.navy,
+      colour ?? CertificateInk.navyOf(context),
       BlendMode.srcIn,
     ),
   );
@@ -139,17 +180,22 @@ class CertificatePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final sky = KidSkyPalette.of(context);
     return Scaffold(
-      backgroundColor: const Color(0xFFEAF7FF),
+      backgroundColor: sky.dark ? sky.skyBottom : const Color(0xFFEAF7FF),
       body: Stack(
         children: [
           const Positioned.fill(child: TracingSky()),
           if (meadow)
-            const Positioned(
+            Positioned(
               left: 0,
               right: 0,
               bottom: 0,
-              child: TracingHills(height: 140),
+              // Dimmed at night, as on the other sky pages.
+              child: Opacity(
+                opacity: sky.dark ? 0.45 : 1,
+                child: const TracingHills(height: 140),
+              ),
             ),
           SafeArea(
             child: Column(
@@ -177,7 +223,7 @@ class CertificatePage extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: Theme.of(context).textTheme.headlineSmall
                                 ?.copyWith(
-                                  color: CertificateInk.navy,
+                                  color: CertificateInk.navyOf(context),
                                   fontWeight: FontWeight.w800,
                                 ),
                           ),
@@ -228,7 +274,7 @@ class CertificateCard extends StatelessWidget {
           // The white is the box's own: a shadow under a box with no fill
           // shows through it, and the card turns grey.
           decoration: BoxDecoration(
-            color: CertificateInk.card,
+            color: CertificateInk.cardOf(context),
             borderRadius: BorderRadius.circular(radius),
             boxShadow: const [
               BoxShadow(

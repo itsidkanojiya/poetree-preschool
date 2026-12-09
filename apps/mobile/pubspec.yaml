@@ -6,7 +6,7 @@ description: >-
 publish_to: "none"
 
 # The one version of the one app, raised for every Play Store release.
-version: 1.0.8+10
+version: 1.0.9+11
 
 environment:
   sdk: ^3.12.0
@@ -59,6 +59,9 @@ dependencies:
   # same-origin with that page is what lets us watch the real video element.
   webview_flutter: ^4.14.0
   webview_flutter_android: ^4.14.0
+  # On an iPhone a video plays inside the page only when the page says so;
+  # otherwise iOS takes it into its own full-screen player.
+  webview_flutter_wkwebview: ^3.26.1
 
   # The way out when a film will not play here at all.
   url_launcher: ^6.3.1

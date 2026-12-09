@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -263,8 +264,12 @@ void main() {
     }) async {
       await tester.binding.setSurfaceSize(const Size(400, 1400));
       addTearDown(() => tester.binding.setSurfaceSize(null));
+      // No YouTube page in a test: the player draws an empty frame instead.
+      FilmPlayerView.useWebView = false;
+      addTearDown(() => FilmPlayerView.useWebView = true);
       _install(
         (method, path) => switch (path) {
+          '/catalogue/chapters/c1/watched' => <String, dynamic>{},
           '/catalogue/children/s1/chapters' => [
             if (chapter == null)
               _films(watched: watched)
@@ -298,35 +303,62 @@ void main() {
       return videos;
     }
 
-    testWidgets('opens on everything at once: video, pages and activities', (
+    testWidgets(
+      'with a video, opens on it playing, its pages and activities under it',
+      (tester) async {
+        await open(
+          tester,
+          watched: false,
+          chapter: {
+            'id': 'c1',
+            'name': 'Shapes',
+            'animation': {
+              'videoId': 'aaaaaaaaaaa',
+              'url': 'https://youtu.be/a',
+            },
+            'pdf': {
+              'url': '/api/v1/catalogue/children/s1/chapters/c1/pdf',
+              'sizeBytes': 2048,
+              'version': 'f1',
+            },
+          },
+          activities: [_activity('a1', 'Circles'), _activity('a2', 'Squares')],
+        );
+
+        // The video is the top of the chapter itself, not a page to tap into.
+        expect(find.byType(FilmPlayerView), findsOneWidget);
+        expect(find.text('Watch the video'), findsNothing);
+        // And nothing waits for it: the pages and activities are right below.
+        expect(find.text('Read the pages'), findsOneWidget);
+        expect(find.text('Circles'), findsOneWidget);
+        expect(find.text('Squares'), findsOneWidget);
+        expect(find.text('4 questions'), findsNWidgets(2));
+        expect(find.byIcon(Icons.lock_rounded), findsNothing);
+        expect(find.text('0 of 2 done'), findsOneWidget);
+      },
+    );
+
+    testWidgets('when the video ends, it is watched and the child stays', (
       tester,
     ) async {
-      await open(
+      final videos = await open(
         tester,
         watched: false,
-        chapter: {
-          'id': 'c1',
-          'name': 'Shapes',
-          'animation': {'videoId': 'aaaaaaaaaaa', 'url': 'https://youtu.be/a'},
-          'pdf': {
-            'url': '/api/v1/catalogue/children/s1/chapters/c1/pdf',
-            'sizeBytes': 2048,
-            'version': 'f1',
-          },
-        },
-        activities: [_activity('a1', 'Circles'), _activity('a2', 'Squares')],
+        activities: [_activity('a1', 'Circles')],
       );
+      expect(find.text('Video watched'), findsNothing);
 
-      // Nothing plays by itself and nothing waits for the video.
-      expect(find.byType(FilmPlayerView), findsNothing);
-      expect(find.text('Watch the video'), findsOneWidget);
-      expect(find.text('Read the pages'), findsOneWidget);
+      tester
+          .state<FilmPlayerViewState>(find.byType(FilmPlayerView))
+          .hear('ended');
+      await _settle(tester);
+
+      expect(videos.chapterById('c1')!.isWatched, isTrue);
+      // Still the chapter, its activities in reach — no screen in between.
+      expect(find.byType(FilmPlayerView), findsOneWidget);
+      expect(find.text('Video watched'), findsOneWidget);
       expect(find.text('Circles'), findsOneWidget);
-      expect(find.text('Squares'), findsOneWidget);
-      expect(find.text('4 questions'), findsNWidgets(2));
-      expect(find.byIcon(Icons.lock_rounded), findsNothing);
-      expect(find.text('Opens after the video'), findsNothing);
-      expect(find.text('0 of 2 done'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('with no video, shows its pages and activities', (
@@ -350,6 +382,29 @@ void main() {
       expect(find.textContaining('Watch the video'), findsNothing);
       expect(find.text('Read the pages'), findsOneWidget);
       expect(find.text('4 questions'), findsOneWidget);
+    });
+
+    testWidgets('pauses the video while an activity covers it', (tester) async {
+      await open(
+        tester,
+        watched: false,
+        activities: [_activity('a1', 'Circles')],
+      );
+      final player = tester.state<FilmPlayerViewState>(
+        find.byType(FilmPlayerView),
+      );
+
+      // Playing on the chapter: left alone.
+      player.hear('tick:10.00:100.00:0:0');
+      await _settle(tester);
+      expect(player.scripts.where((s) => s.contains('v.pause()')), isEmpty);
+
+      // An activity opens over it: the video must not play on underneath.
+      unawaited(Get.to<void>(() => const Scaffold(body: Text('An activity'))));
+      await _settle(tester);
+      player.hear('tick:11.00:100.00:0:0');
+      await _settle(tester);
+      expect(player.scripts.where((s) => s.contains('v.pause()')), isNotEmpty);
     });
 
     testWidgets('opens straight onto the activities on a return visit', (

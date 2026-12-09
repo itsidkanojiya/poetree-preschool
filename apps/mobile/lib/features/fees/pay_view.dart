@@ -127,6 +127,7 @@ class _PayViewState extends State<PayView> {
 
   @override
   Widget build(BuildContext context) {
+    final tone = FeeTone.of(context);
     final info = widget.info;
     final both = info.upiId != null && info.bank != null;
 
@@ -146,13 +147,13 @@ class _PayViewState extends State<PayView> {
                       'Pay ${rupees(widget.amountInPaise)} to the school',
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(
                         fontWeight: FontWeight.w800,
-                        color: FeeInk.ink,
+                        color: tone.ink,
                       ),
                     ),
                     const SizedBox(height: 4),
-                    const Text(
+                    Text(
                       'Use your UPI or bank app, then come back here.',
-                      style: TextStyle(fontSize: 13.5, color: FeeInk.muted),
+                      style: TextStyle(fontSize: 13.5, color: tone.muted),
                     ),
                     const SizedBox(height: 12),
                     if (info.upiId != null)
@@ -190,7 +191,7 @@ class _PayViewState extends State<PayView> {
                       'Send the school a screenshot',
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(
                         fontWeight: FontWeight.w800,
-                        color: FeeInk.ink,
+                        color: tone.ink,
                       ),
                     ),
                     const SizedBox(height: 10),
@@ -234,12 +235,12 @@ class _PayViewState extends State<PayView> {
                     TextField(
                       controller: _reference,
                       maxLength: 80,
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         labelText: 'Reference / UTR (optional)',
                         helperText: 'The number your bank or UPI app shows',
                         filled: true,
-                        fillColor: Colors.white,
-                        border: OutlineInputBorder(),
+                        fillColor: tone.card,
+                        border: const OutlineInputBorder(),
                       ),
                     ),
                     if (_error != null) ...[
@@ -319,6 +320,7 @@ class _PayTo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tone = FeeTone.of(context);
     return FeeCard(
       padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
       child: Column(
@@ -341,10 +343,10 @@ class _PayTo extends StatelessWidget {
                   if (onSelect != null) const SizedBox(width: 8),
                   Text(
                     title,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w800,
-                      color: FeeInk.ink,
+                      color: tone.ink,
                     ),
                   ),
                 ],
@@ -358,16 +360,16 @@ class _PayTo extends StatelessWidget {
                   width: 96,
                   child: Text(
                     label,
-                    style: const TextStyle(fontSize: 13, color: FeeInk.muted),
+                    style: TextStyle(fontSize: 13, color: tone.muted),
                   ),
                 ),
                 Expanded(
                   child: SelectableText(
                     value,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 14.5,
                       fontWeight: FontWeight.w700,
-                      color: FeeInk.ink,
+                      color: tone.ink,
                     ),
                   ),
                 ),

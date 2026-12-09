@@ -165,7 +165,9 @@ class _SortGroupsStepState extends State<SortGroupsStep> {
           button: true,
           label: basket.label,
           child: Material(
-            color: lit ? StepInk.pickedSoft : StepInk.tile,
+            color: lit
+                ? StepInk.softOf(context, StepInk.picked, StepInk.pickedSoft)
+                : StepInk.tileOf(context),
             borderRadius: BorderRadius.circular(20),
             child: InkWell(
               borderRadius: BorderRadius.circular(20),

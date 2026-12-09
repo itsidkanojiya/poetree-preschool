@@ -7,6 +7,7 @@ import '../../core/theme/play_palette.dart';
 import '../../core/widgets/art.dart';
 import '../../core/widgets/async_view.dart';
 import '../../core/widgets/authed_image.dart';
+import '../../core/widgets/kid_sky.dart';
 import '../../core/widgets/kid_ui.dart';
 import '../../core/widgets/squish.dart';
 import '../animation/film_widgets.dart';
@@ -130,6 +131,9 @@ class _SubjectCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    // A white card by day; the theme's own card at night, with the tone's
+    // words lifted so they read on it.
+    final palette = KidSkyPalette.of(context);
     final tone = toneFor(subject.name);
 
     return Squish(
@@ -145,9 +149,9 @@ class _SubjectCard extends StatelessWidget {
       child: Container(
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: palette.card,
           borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: tone.wash, width: 2),
+          border: Border.all(color: tone.washIn(palette), width: 2),
           boxShadow: [
             BoxShadow(
               color: tone.deep.withValues(alpha: 0.12),
@@ -165,7 +169,7 @@ class _SubjectCard extends StatelessWidget {
             Expanded(
               child: subject.picturePath != null
                   ? ColoredBox(
-                      color: tone.wash,
+                      color: tone.washIn(palette),
                       child: Padding(
                         padding: const EdgeInsets.all(8),
                         child: AuthedImage(
@@ -194,7 +198,7 @@ class _SubjectCard extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w800,
-                      color: tone.deep,
+                      color: tone.deepIn(palette),
                     ),
                   ),
                   Text(
@@ -202,7 +206,7 @@ class _SubjectCard extends StatelessWidget {
                         ? '1 chapter'
                         : '${subject.chapterCount} chapters',
                     style: theme.textTheme.bodySmall?.copyWith(
-                      color: tone.deep,
+                      color: tone.deepIn(palette),
                     ),
                   ),
                   // How far through its videos: the part a child does alone.
@@ -212,7 +216,7 @@ class _SubjectCard extends StatelessWidget {
                       done: subject.filmsWatched,
                       total: subject.filmCount,
                       color: FilmColors.mint,
-                      track: tone.wash,
+                      track: tone.washIn(palette),
                     ),
                     const SizedBox(height: 4),
                     Text(

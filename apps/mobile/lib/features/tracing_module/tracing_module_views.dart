@@ -7,6 +7,7 @@ import 'package:get/get.dart';
 import '../../core/assets/app_assets.dart';
 import '../../core/audio/speech_service.dart';
 import '../../core/widgets/async_view.dart';
+import '../../core/widgets/kid_sky.dart';
 import 'letter_cards.dart';
 import 'tracing_module_controllers.dart';
 import 'tracing_module_models.dart';
@@ -71,7 +72,10 @@ class TracingCategoriesView extends GetView<TracingHomeController> {
                   child: Container(
                     margin: const EdgeInsets.only(top: 6),
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.9),
+                      // The theme's card at night, not a white sheet.
+                      color: KidSkyPalette.of(context).dark
+                          ? KidSkyPalette.of(context).card
+                          : Colors.white.withValues(alpha: 0.9),
                       borderRadius: const BorderRadius.vertical(
                         top: Radius.circular(34),
                       ),
@@ -79,11 +83,19 @@ class TracingCategoriesView extends GetView<TracingHomeController> {
                     clipBehavior: Clip.antiAlias,
                     child: Stack(
                       children: [
-                        const Positioned(
+                        Positioned(
                           left: 0,
                           right: 0,
                           bottom: 0,
-                          child: IgnorePointer(child: TracingHills()),
+                          // Dimmed at night, as on the other sky pages.
+                          child: IgnorePointer(
+                            child: Opacity(
+                              opacity: KidSkyPalette.of(context).dark
+                                  ? 0.45
+                                  : 1,
+                              child: const TracingHills(),
+                            ),
+                          ),
                         ),
                         Obx(
                           () => AsyncView(
@@ -179,8 +191,8 @@ class TracingLettersView extends GetView<TracingLettersController> {
                           _title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Color(0xFF173A78),
+                          style: TextStyle(
+                            color: TraceInk.heading(context),
                             fontSize: 22,
                             fontWeight: FontWeight.w900,
                           ),

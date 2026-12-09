@@ -192,8 +192,8 @@ class _CertificateDetailViewState extends State<CertificateDetailView> {
                       child: _ActionButton(
                         label: 'Print',
                         icon: CertificateArt.print,
-                        background: CertificateInk.printWash,
-                        foreground: CertificateInk.printInk,
+                        background: CertificateInk.printWashOf(context),
+                        foreground: CertificateInk.printInkOf(context),
                         onTap: ready ? _print : null,
                       ),
                     ),
@@ -261,7 +261,7 @@ class _Preview extends StatelessWidget {
       aspectRatio: 841.89 / 595.28,
       child: Container(
         decoration: BoxDecoration(
-          color: kind.wash,
+          color: kind.washOf(context),
           borderRadius: BorderRadius.circular(14),
         ),
         alignment: Alignment.center,
@@ -287,7 +287,7 @@ class _Preview extends StatelessWidget {
                       error ?? 'Could not open the certificate.',
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: CertificateInk.navy,
+                        color: CertificateInk.navyOf(context),
                       ),
                     ),
                     const SizedBox(height: 10),
@@ -331,7 +331,7 @@ class _Details extends StatelessWidget {
                   vertical: 5,
                 ),
                 decoration: BoxDecoration(
-                  color: kind.wash,
+                  color: kind.washOf(context),
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Row(
@@ -342,7 +342,7 @@ class _Details extends StatelessWidget {
                     Text(
                       kind.label,
                       style: theme.textTheme.labelLarge?.copyWith(
-                        color: CertificateInk.navy,
+                        color: CertificateInk.navyOf(context),
                       ),
                     ),
                   ],
@@ -354,7 +354,7 @@ class _Details extends StatelessWidget {
           Text(
             certificate.title,
             style: theme.textTheme.titleLarge?.copyWith(
-              color: CertificateInk.navy,
+              color: CertificateInk.navyOf(context),
               fontWeight: FontWeight.w800,
             ),
           ),
@@ -362,7 +362,7 @@ class _Details extends StatelessWidget {
           Text(
             'Presented to $childName',
             style: theme.textTheme.bodyLarge?.copyWith(
-              color: CertificateInk.navy,
+              color: CertificateInk.navyOf(context),
             ),
           ),
           if (certificate.body.isNotEmpty) ...[
@@ -370,7 +370,7 @@ class _Details extends StatelessWidget {
             Text(
               certificate.body,
               style: theme.textTheme.bodyMedium?.copyWith(
-                color: CertificateInk.quiet,
+                color: CertificateInk.quietOf(context),
                 fontStyle: FontStyle.italic,
               ),
             ),
@@ -402,13 +402,13 @@ class _Fact extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 18, color: CertificateInk.quiet),
+        Icon(icon, size: 18, color: CertificateInk.quietOf(context)),
         const SizedBox(width: 6),
         Text(
           text,
-          style: Theme.of(
-            context,
-          ).textTheme.bodyMedium?.copyWith(color: CertificateInk.quiet),
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+            color: CertificateInk.quietOf(context),
+          ),
         ),
       ],
     );

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
+import '../../core/widgets/kid_sky.dart';
 import '../../core/widgets/squish.dart';
 
 /// The look the gallery's media screens share — the event's photos and
@@ -25,6 +26,27 @@ abstract final class GalleryInk {
 
   /// The video's progress bar.
   static const gold = Color(0xFFFFC53D);
+
+  /// The same, for the theme the app is in: as above by day, the sky page's
+  /// night colours when the family chose dark.
+  static Color inkOf(BuildContext context) {
+    final palette = KidSkyPalette.of(context);
+    return palette.dark ? palette.ink : ink;
+  }
+
+  static Color mutedOf(BuildContext context) {
+    final palette = KidSkyPalette.of(context);
+    return palette.dark ? palette.quiet : muted;
+  }
+
+  static Color lineOf(BuildContext context) {
+    final palette = KidSkyPalette.of(context);
+    return palette.dark ? palette.line : line;
+  }
+
+  /// White by day; the theme's card at night.
+  static Color surfaceOf(BuildContext context) =>
+      KidSkyPalette.of(context).card;
 
   static List<BoxShadow> lift([double strength = 1]) => [
     BoxShadow(
@@ -85,12 +107,16 @@ class GalleryRoundButton extends StatelessWidget {
           width: size,
           height: size,
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: GalleryInk.surfaceOf(context),
             shape: BoxShape.circle,
             boxShadow: GalleryInk.lift(),
           ),
           alignment: Alignment.center,
-          child: GalleryIcon(icon, size: size * 0.5),
+          child: GalleryIcon(
+            icon,
+            size: size * 0.5,
+            color: GalleryInk.inkOf(context),
+          ),
         ),
       ),
     );
@@ -129,7 +155,7 @@ class GalleryHeader extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.titleLarge?.copyWith(
                 fontWeight: FontWeight.w800,
-                color: GalleryInk.ink,
+                color: GalleryInk.inkOf(context),
               ),
             ),
           ),
@@ -148,12 +174,16 @@ class GalleryBackdrop extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = KidSkyPalette.of(context);
     return DecoratedBox(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [GalleryInk.skyTop, GalleryInk.skyBottom],
+          // Night sky when the family chose dark, as on every other page.
+          colors: palette.dark
+              ? [palette.skyTop, palette.skyBottom]
+              : const [GalleryInk.skyTop, GalleryInk.skyBottom],
         ),
       ),
       child: child,
@@ -189,9 +219,11 @@ class GalleryFilterChip extends StatelessWidget {
           duration: const Duration(milliseconds: 180),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           decoration: BoxDecoration(
-            color: selected ? color : Colors.white,
+            color: selected ? color : GalleryInk.surfaceOf(context),
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: selected ? color : GalleryInk.line),
+            border: Border.all(
+              color: selected ? color : GalleryInk.lineOf(context),
+            ),
             boxShadow: selected
                 ? [
                     BoxShadow(
@@ -207,7 +239,7 @@ class GalleryFilterChip extends StatelessWidget {
             style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w700,
-              color: selected ? Colors.white : GalleryInk.ink,
+              color: selected ? Colors.white : GalleryInk.inkOf(context),
             ),
           ),
         ),
@@ -248,16 +280,16 @@ class GalleryEmptyState extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w800,
-                    color: GalleryInk.ink,
+                    color: GalleryInk.inkOf(context),
                   ),
                 ),
                 const SizedBox(height: 8),
                 Text(
                   message,
                   textAlign: TextAlign.center,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.bodyMedium?.copyWith(color: GalleryInk.muted),
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: GalleryInk.mutedOf(context),
+                  ),
                 ),
               ],
             ),

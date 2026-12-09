@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../../core/widgets/kid_sky.dart';
+
 import '../activity_controller.dart';
 import '../activity_models.dart';
 import 'step_kit.dart';
@@ -180,6 +182,10 @@ class _FillGapStepState extends State<FillGapStep> {
 
   Widget _car(GapCell cell, int at, double side, {required bool waiting}) {
     final empty = cell.gap && !_filled.contains(at);
+    // The cars keep their bright paint; the empty gap, its "?" and the rail
+    // follow the theme.
+    final palette = KidSkyPalette.of(context);
+    final gapEdge = palette.dark ? Colors.white24 : const Color(0xFFCBD5E1);
     return Semantics(
       label: empty ? 'Empty' : cell.value,
       child: Column(
@@ -190,7 +196,7 @@ class _FillGapStepState extends State<FillGapStep> {
             height: side,
             decoration: BoxDecoration(
               color: empty
-                  ? Colors.white
+                  ? (palette.dark ? Colors.white10 : Colors.white)
                   : _carColours[at % _carColours.length],
               borderRadius: BorderRadius.circular(side * 0.2),
               // The gap waiting for a tile is outlined; the rest keep the
@@ -199,7 +205,7 @@ class _FillGapStepState extends State<FillGapStep> {
                 color: waiting
                     ? StepInk.picked
                     : empty
-                    ? const Color(0xFFCBD5E1)
+                    ? gapEdge
                     : Colors.transparent,
                 width: 3,
               ),
@@ -220,13 +226,23 @@ class _FillGapStepState extends State<FillGapStep> {
                     style: TextStyle(
                       fontSize: side * 0.42,
                       fontWeight: FontWeight.w800,
-                      color: waiting ? StepInk.picked : const Color(0xFFCBD5E1),
+                      color: waiting
+                          ? StepInk.picked
+                          : palette.dark
+                          ? palette.quiet
+                          : const Color(0xFFCBD5E1),
                     ),
                   )
                 : Padding(
                     padding: EdgeInsets.all(side * 0.1),
-                    child: FittedBox(
-                      child: Glyph(cell.value, size: side * 0.62),
+                    // A word on a pale car keeps dark ink at night too.
+                    child: DefaultTextStyle.merge(
+                      style: TextStyle(
+                        color: palette.dark ? const Color(0xFF1E2230) : null,
+                      ),
+                      child: FittedBox(
+                        child: Glyph(cell.value, size: side * 0.62),
+                      ),
                     ),
                   ),
           ),
@@ -236,7 +252,7 @@ class _FillGapStepState extends State<FillGapStep> {
             height: 5,
             margin: const EdgeInsets.only(top: 3),
             decoration: BoxDecoration(
-              color: const Color(0xFF374151),
+              color: palette.dark ? palette.quiet : const Color(0xFF374151),
               borderRadius: BorderRadius.circular(3),
             ),
           ),

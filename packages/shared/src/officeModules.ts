@@ -80,7 +80,7 @@ export const OFFICE_MODULE_INFO: Record<
   notices: {
     label: 'Announcements & messages',
     description: 'Announcements to the school, and messages to any family.',
-    pages: ['/school/notices', '/school/messages'],
+    pages: ['/school/notices', '/school/messages', '/school/conversations'],
   },
   gallery: {
     label: 'Gallery',

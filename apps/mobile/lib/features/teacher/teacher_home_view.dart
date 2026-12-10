@@ -153,6 +153,18 @@ class TeacherHomeView extends GetView<RegisterController> {
             Text('ALSO', style: theme.textTheme.labelSmall),
             const SizedBox(height: 10),
             _QuietRow(
+              icon: Icons.forum_rounded,
+              tone: AppTheme.sky,
+              toneSoft: AppTheme.skySoft,
+              title: 'Chats',
+              subtitle: 'Talk with the families of your classes',
+              onTap: () => Get.toNamed<void>(
+                AppRoutes.chats,
+                arguments: {'teacher': true},
+              ),
+            ),
+            const SizedBox(height: 10),
+            _QuietRow(
               icon: Icons.schedule_rounded,
               tone: AppTheme.apricot,
               toneSoft: AppTheme.apricotSoft,

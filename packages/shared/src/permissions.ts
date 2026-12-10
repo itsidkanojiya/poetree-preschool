@@ -56,6 +56,10 @@ export const PERMISSIONS = [
   'classroom_post:manage',
   // A message to one child's family, from the office or their teacher.
   'family_message:send',
+  // Chats between a child's parent and their teacher. Sending is for every
+  // signed-in person who may be in one; reading every chat is the office's.
+  'chat:send',
+  'chat:manage',
   'timetable:read',
   'timetable:manage',
 
@@ -145,6 +149,8 @@ const SCHOOL_ADMIN: Permission[] = [
   // And posts to any class's stream.
   'classroom_post:manage',
   'family_message:send',
+  'chat:send',
+  'chat:manage',
   'timetable:read',
   'timetable:manage',
   'notice:read',
@@ -167,6 +173,7 @@ const SCHOOL_ADMIN: Permission[] = [
  * to. See `assertTeacherOwnsClassroom` in the API.
  */
 const TEACHER: Permission[] = [
+  'chat:send',
   'student:read',
   'parent:read',
   'classroom:read',
@@ -195,6 +202,7 @@ const TEACHER: Permission[] = [
 
 /** Parents read their own children and nothing else. */
 const PARENT: Permission[] = [
+  'chat:send',
   'student:read',
   'attendance:read',
   'fee:read',
@@ -221,7 +229,12 @@ const PARENT: Permission[] = [
  * that a School Admin does not is `organisation:read` — the group overview,
  * which is the only thing that spans branches.
  */
-const ORG_ADMIN: Permission[] = [...SCHOOL_ADMIN, 'organisation:read'];
+// The group's admin is in no family's chat and does not read a school's chats,
+// though it copies the school admin's other rights.
+const ORG_ADMIN: Permission[] = [
+  ...SCHOOL_ADMIN.filter((permission) => !permission.startsWith('chat:')),
+  'organisation:read',
+];
 
 export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   PUBLICATION_ADMIN,

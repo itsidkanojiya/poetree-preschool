@@ -25,7 +25,8 @@ export type NotificationType =
   | 'RESULT_PUBLISHED'
   | 'CERTIFICATE_ISSUED'
   | 'BIRTHDAY_WISH'
-  | 'FAMILY_MESSAGE';
+  | 'FAMILY_MESSAGE'
+  | 'CHAT_MESSAGE';
 
 export interface NotifyInput {
   schoolId: string;
@@ -42,7 +43,13 @@ export interface NotifyInput {
 function isUrgent(type: NotificationType): boolean {
   // A message written to this one family — unpaid fees, a word about their
   // child — is the school asking them directly, and interrupts too.
-  return type === 'NOTICE_EMERGENCY' || type === 'ACCOUNT_SECURITY' || type === 'FAMILY_MESSAGE';
+  return (
+    type === 'NOTICE_EMERGENCY' ||
+    type === 'ACCOUNT_SECURITY' ||
+    type === 'FAMILY_MESSAGE' ||
+    // A chat reply is a person waiting for an answer.
+    type === 'CHAT_MESSAGE'
+  );
 }
 
 /**

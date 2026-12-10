@@ -30,6 +30,11 @@ export const TENANT_MODELS = new Set<string>([
   // A school's messages to one child's family, and who has read them.
   'FamilyMessage',
   'FamilyMessageRecipient',
+  // A chat between a child's parent and their teacher or the office, its
+  // messages, and each person's read position.
+  'ChatConversation',
+  'ChatMessage',
+  'ChatReadState',
   // A parent's own request to join, before the school has agreed to it.
   //
   // Listed here so the school's queue is filtered to its own requests like

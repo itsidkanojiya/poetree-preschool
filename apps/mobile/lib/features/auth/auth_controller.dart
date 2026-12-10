@@ -9,6 +9,7 @@ import '../../core/config/branding.dart';
 import '../../core/push/push_service.dart';
 import '../../core/routes/app_pages.dart';
 import '../../core/session/session_scope.dart';
+import '../messages/chats.dart';
 import '../messages/family_messages.dart';
 import '../notifications/inbox_controller.dart';
 import '../parent/child_controller.dart';
@@ -363,6 +364,7 @@ class AuthController extends GetxController {
     SessionScope.clear<RegisterController>();
     SessionScope.clear<InboxController>();
     SessionScope.clear<FamilyMessagesController>();
+    SessionScope.clear<ChatsController>();
   }
 
   Future<void> _endSession({String? reason}) async {

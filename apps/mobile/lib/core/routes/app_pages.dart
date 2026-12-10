@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:get/get.dart';
 
 import '../../features/activities/activity_controller.dart';
@@ -19,6 +21,7 @@ import '../../features/auth/registration_controller.dart';
 import '../../features/auth/registration_view.dart';
 import '../../features/gallery/gallery_media_view.dart';
 import '../../features/gallery/gallery_view.dart';
+import '../../features/messages/chats.dart';
 import '../../features/messages/family_messages.dart';
 import '../../features/notifications/inbox_controller.dart';
 import '../../features/notifications/inbox_view.dart';
@@ -67,6 +70,9 @@ class ParentBinding extends Bindings {
       FamilyMessagesController(),
       permanent: true,
     );
+    // The Home tile's unread count, ready before the child's home opens.
+    Get.put<ChatsController>(ChatsController(), permanent: true);
+    unawaited(Get.find<ChatsController>().load());
     InboxBinding().dependencies();
   }
 }
@@ -84,6 +90,16 @@ class TeacherBinding extends Bindings {
 
 /// The inbox belongs to whoever is signed in, not to a role, so it is
 /// registered once and reached from both home screens.
+/// Chats belong to whoever is signed in, so the list is registered once.
+class ChatsBinding extends Bindings {
+  @override
+  void dependencies() {
+    if (!Get.isRegistered<ChatsController>()) {
+      Get.put<ChatsController>(ChatsController());
+    }
+  }
+}
+
 class InboxBinding extends Bindings {
   @override
   void dependencies() {
@@ -111,6 +127,9 @@ class AppRoutes {
   static const teacher = '/teacher';
   static const register = '/teacher/register';
   static const inbox = '/messages';
+
+  /// Chats with a child's teacher or the school office.
+  static const chats = '/chats';
   static const timetable = '/timetable';
   static const stream = '/stream';
   static const teacherHomework = '/teacher/homework';
@@ -337,6 +356,15 @@ final appPages = <GetPage<dynamic>>[
     name: AppRoutes.inbox,
     page: () => const InboxView(),
     binding: InboxBinding(),
+  ),
+  GetPage<void>(
+    name: AppRoutes.chats,
+    // A teacher's Chats opens with New chat; a parent's without it.
+    page: () => ChatsView(
+      teacher:
+          Get.arguments is Map && (Get.arguments as Map)['teacher'] == true,
+    ),
+    binding: ChatsBinding(),
   ),
   GetPage<void>(
     name: AppRoutes.timetable,

@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 
 import '../../features/auth/auth_controller.dart';
+import '../../features/messages/chats.dart';
 import '../../features/messages/family_messages.dart';
 import '../../features/parent/children_controller.dart';
 import '../../features/parent/child_controller.dart';
@@ -145,6 +146,7 @@ class PushService extends GetxService {
     if (isTeacher) {
       final route = switch (entity) {
         'AttendanceSession' || 'AttendanceRecord' => AppRoutes.register,
+        'ChatConversation' => AppRoutes.chats,
         _ => AppRoutes.teacher,
       };
       if (Get.currentRoute != route) unawaited(Get.toNamed<void>(route));
@@ -183,6 +185,14 @@ class PushService extends GetxService {
 
     if (Get.currentRoute != AppRoutes.parent) {
       await Get.toNamed<void>(AppRoutes.parent);
+    }
+
+    // A chat someone wrote: the list, with the new message at the top.
+    if (entity == 'ChatConversation') {
+      if (Get.isRegistered<ChatsController>()) {
+        unawaited(Get.find<ChatsController>().load());
+      }
+      unawaited(Get.toNamed<void>(AppRoutes.chats));
     }
 
     if (page != null && Get.isRegistered<ChildController>()) {

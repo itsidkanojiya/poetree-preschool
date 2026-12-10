@@ -349,6 +349,7 @@ enum NotificationType {
   CERTIFICATE_ISSUED
   BIRTHDAY_WISH
   FAMILY_MESSAGE
+  CHAT_MESSAGE
 }
 
 // ---------------------------------------------------------------------------
@@ -521,6 +522,9 @@ model School {
   idCardIssues             IdCardIssue[]
   familyMessages           FamilyMessage[]
   familyMessageRecipients  FamilyMessageRecipient[]
+  chatConversations        ChatConversation[]
+  chatMessages             ChatMessage[]
+  chatReadStates           ChatReadState[]
   academicYears            AcademicYear[]
   classrooms               Classroom[]
   classroomTeachers        ClassroomTeacher[]
@@ -745,6 +749,10 @@ model User {
   notifications            Notification[]
   familyMessagesSent       FamilyMessage[]      @relation("FamilyMessageSender")
   familyMessagesReceived   FamilyMessageRecipient[]
+  chatStaffConversations   ChatConversation[]   @relation("ChatStaff")
+  chatParentConversations  ChatConversation[]   @relation("ChatParent")
+  chatMessagesSent         ChatMessage[]        @relation("ChatSender")
+  chatReadStates           ChatReadState[]
   deviceTokens             DeviceToken[]
   suspendedSubscriptions   SchoolSubscription[] @relation("SubscriptionSuspender")
   reactivatedSubscriptions SchoolSubscription[] @relation("SubscriptionReactivator")
@@ -1020,6 +1028,7 @@ model Student {
   documents           StudentDocument[]
   idCardIssues        IdCardIssue[]
   familyMessages      FamilyMessage[]
+  chatConversations   ChatConversation[]
   registrations       ParentRegistration[]
   attendanceRecords   AttendanceRecord[]
   homeworkSubmissions HomeworkSubmission[]
@@ -3316,4 +3325,67 @@ model GameSession {
   @@index([schoolId, studentId])
   @@index([studentId, gameKey, language])
   @@map("game_sessions")
+}
+
+/// One chat about one child, between one staff member (their teacher, or the
+/// office) and one parent. Its messages and each person's read position hang
+/// off it. The same pair never gets a second chat about the same child.
+model ChatConversation {
+  id            String    @id @default(cuid())
+  schoolId      String
+  studentId     String
+  staffUserId   String
+  parentUserId  String
+  lastMessageAt DateTime?
+  createdAt     DateTime  @default(now())
+
+  school   School            @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  student  Student           @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  staff    User              @relation("ChatStaff", fields: [staffUserId], references: [id], onDelete: Cascade)
+  parent   User              @relation("ChatParent", fields: [parentUserId], references: [id], onDelete: Cascade)
+  messages ChatMessage[]
+  reads    ChatReadState[]
+
+  @@unique([studentId, staffUserId, parentUserId])
+  @@index([schoolId, lastMessageAt])
+  @@map("chat_conversations")
+}
+
+/// One message in a chat. Nothing is edited; a message the sender or the
+/// office removes keeps its row and is shown as removed.
+model ChatMessage {
+  id              String    @id @default(cuid())
+  schoolId        String
+  conversationId  String
+  senderUserId    String?
+  body            String    @db.Text
+  createdAt       DateTime  @default(now())
+  deletedAt       DateTime?
+  deletedByUserId String?
+
+  school       School           @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  conversation ChatConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender       User?            @relation("ChatSender", fields: [senderUserId], references: [id], onDelete: SetNull)
+
+  @@index([conversationId, createdAt])
+  @@index([schoolId, createdAt])
+  @@map("chat_messages")
+}
+
+/// When each person in a chat last read it: the reads that make "Seen" and
+/// the unread counts.
+model ChatReadState {
+  id             String   @id @default(cuid())
+  schoolId       String
+  conversationId String
+  userId         String
+  lastReadAt     DateTime
+
+  school       School           @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  conversation ChatConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user         User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, userId])
+  @@index([schoolId, userId])
+  @@map("chat_read_states")
 }

@@ -13,6 +13,7 @@ import '../../core/widgets/kid_ui.dart';
 import '../../core/widgets/squish.dart';
 import '../announcements/announcements_view.dart';
 import '../games/games_hub_view.dart';
+import '../messages/chats.dart';
 import '../messages/family_messages.dart';
 import '../notifications/inbox_controller.dart';
 import '../tracing_module/tracing_module_views.dart';
@@ -59,6 +60,9 @@ class KidHome extends StatelessWidget {
       final due = child.ledger.value?.outstandingInPaise ?? 0;
 
       final args = {'studentId': selected.id, 'childName': selected.firstName};
+      final chatUnread = Get.isRegistered<ChatsController>()
+          ? Get.find<ChatsController>().unreadTotal
+          : 0;
 
       final features = <_Feature>[
         _Feature(
@@ -96,6 +100,14 @@ class KidHome extends StatelessWidget {
           note: unreadNotices == 0 ? 'Up to date' : '$unreadNotices new',
           badge: unreadNotices,
           onTap: () => openParentPage(ParentPage.notices),
+        ),
+        _Feature(
+          label: 'Chats',
+          art: AppIcons.notifications,
+          color: const Color(0xFF7A5AF8),
+          note: chatUnread == 0 ? 'Talk to the school' : '$chatUnread new',
+          badge: chatUnread,
+          onTap: () => Get.toNamed<void>(AppRoutes.chats),
         ),
         _Feature(
           label: 'Gallery',

@@ -27,6 +27,7 @@ import { gamesRouter } from './games.routes.js';
 import { publicationRouter } from './publication.routes.js';
 import { publicRouter } from './public.routes.js';
 import { schoolAdminRouter } from './schoolAdmin.routes.js';
+import { leadRouter } from './lead.routes.js';
 
 export const apiRouter = Router();
 
@@ -48,6 +49,13 @@ apiRouter.use('/auth', authRouter);
  * signed in. Nothing but branding lives here — see the route file.
  */
 apiRouter.use('/public', publicRouter);
+
+/**
+ * Lead intake: public POST, office-only GET/PUT/POST.
+ * Mounted before secured so POST /leads is unauthenticated;
+ * route handlers apply auth where needed.
+ */
+apiRouter.use('/leads', leadRouter);
 
 /**
  * Everything past this point is authenticated, plan-gated and tenant-bound.

@@ -68,6 +68,9 @@ export type GuardianRelation = (typeof GUARDIAN_RELATIONS)[number];
 export const REGISTRATION_STATUSES = ['PENDING', 'APPROVED', 'REJECTED'] as const;
 export type RegistrationStatus = (typeof REGISTRATION_STATUSES)[number];
 
+export const LEAD_STATUSES = ['INQUIRED', 'CONTACTED', 'INTERESTED', 'READY_TO_ADMIT', 'CONVERTED', 'REJECTED'] as const;
+export type LeadStatus = (typeof LEAD_STATUSES)[number];
+
 /**
  * How a sign-up code reaches a parent. Both are proved before a registration
  * is sent: the number signs in, and the address is the school's second way to
@@ -357,6 +360,9 @@ export const AUDIT_ACTIONS = [
   'CHAT_STARTED',
   'CHAT_MESSAGE_SENT',
   'CHAT_MESSAGE_DELETED',
+  'LEAD_CREATED',
+  'LEAD_STATUS_UPDATED',
+  'LEAD_CONVERTED',
   'HOMEWORK_DELETED',
   'HOMEWORK_SUBMITTED',
   'NOTICE_PUBLISHED',

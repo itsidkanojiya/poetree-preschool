@@ -1,8 +1,10 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { headers } from 'next/headers';
 import type { LeadSummary, Paginated, SchoolProfile } from '@poetree/shared';
 import { apiFetch } from '@/lib/api';
-import { Card, EmptyState, Notice, PageHeader, Pill } from '@/components/ui/layout';
+import { qrSvgDataUrl } from '@/lib/qr';
+import { Card, EmptyState, PageHeader, Pill } from '@/components/ui/layout';
 import { Pagination } from '@/components/ui/table';
 import { FollowUp } from './follow-up';
 
@@ -30,6 +32,15 @@ const TONES: Record<string, 'neutral' | 'brand' | 'gold' | 'good' | 'bad'> = {
 const months = (value: number) =>
   value < 24 ? `${value} months old` : `${Math.floor(value / 12)} years old`;
 
+/** The enquiry form's address, as a family's phone would reach it. */
+async function enquiryAddress(code: string): Promise<string> {
+  const incoming = await headers();
+  const host = incoming.get('x-forwarded-host') ?? incoming.get('host') ?? 'localhost:3200';
+  const protocol =
+    incoming.get('x-forwarded-proto') ?? (host.startsWith('localhost') ? 'http' : 'https');
+  return `${protocol}://${host}/enquire/${code}`;
+}
+
 /**
  * Families who scanned the QR code on the gate and left a number.
  *
@@ -51,7 +62,8 @@ export default async function LeadsPage({
     apiFetch<SchoolProfile>('/school/profile'),
   ]);
 
-  const enquiryPath = `/enquire/${school.code}`;
+  const enquiryUrl = await enquiryAddress(school.code);
+  const qr = qrSvgDataUrl(enquiryUrl);
 
   return (
     <>
@@ -61,15 +73,41 @@ export default async function LeadsPage({
       />
 
       <div className="mb-5">
-        <Notice tone="info" title="The form families fill in">
-          <p>
-            Put this address on a poster or a QR code at the gate:{' '}
-            <Link href={enquiryPath} className="font-medium underline underline-offset-4">
-              {enquiryPath}
-            </Link>
-            . It asks for a name and a number and opens for anyone — no sign-in.
-          </p>
-        </Notice>
+        <Card>
+          <div className="flex flex-col items-start gap-5 sm:flex-row sm:items-center">
+            {/* A data URL: next/image has nothing to fetch or resize. */}
+            <img
+              src={qr}
+              alt={`QR code for ${enquiryUrl}`}
+              width={148}
+              height={148}
+              className="h-36 w-36 shrink-0 rounded-xl bg-white p-2 ring-1 ring-navy-950/10"
+            />
+
+            <div className="min-w-0">
+              <h2 className="text-base font-semibold text-navy-950">The code for your gate</h2>
+              <p className="mt-1 text-sm text-slate-600">
+                Print it on a poster at the gate. A family points their phone at it, leaves a name
+                and a number, and they appear in this list. It opens for anyone — no sign-in.
+              </p>
+              <p className="mt-2 break-all text-sm">
+                <Link
+                  href={`/enquire/${school.code}`}
+                  className="font-medium text-navy-800 underline underline-offset-4"
+                >
+                  {enquiryUrl}
+                </Link>
+              </p>
+              <a
+                href={qr}
+                download={`enquiries-${school.code}.svg`}
+                className="mt-3 inline-flex items-center rounded-xl bg-navy-900 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-navy-800"
+              >
+                Download the QR code
+              </a>
+            </div>
+          </div>
+        </Card>
       </div>
 
       <div className="mb-5 flex flex-wrap gap-2">

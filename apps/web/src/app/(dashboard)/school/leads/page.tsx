@@ -3,10 +3,11 @@ import Link from 'next/link';
 import { headers } from 'next/headers';
 import type { LeadSummary, Paginated, SchoolProfile } from '@poetree/shared';
 import { apiFetch } from '@/lib/api';
-import { qrSvgDataUrl } from '@/lib/qr';
+import { qrFor } from '@/lib/qr';
 import { Card, EmptyState, PageHeader, Pill } from '@/components/ui/layout';
 import { Pagination } from '@/components/ui/table';
 import { FollowUp } from './follow-up';
+import { QrDownloads } from './qr-downloads';
 
 export const metadata: Metadata = { title: 'Enquiries · Poetree' };
 
@@ -63,7 +64,7 @@ export default async function LeadsPage({
   ]);
 
   const enquiryUrl = await enquiryAddress(school.code);
-  const qr = qrSvgDataUrl(enquiryUrl);
+  const qr = qrFor(enquiryUrl);
 
   return (
     <>
@@ -77,7 +78,7 @@ export default async function LeadsPage({
           <div className="flex flex-col items-start gap-5 sm:flex-row sm:items-center">
             {/* A data URL: next/image has nothing to fetch or resize. */}
             <img
-              src={qr}
+              src={qr.svgDataUrl}
               alt={`QR code for ${enquiryUrl}`}
               width={148}
               height={148}
@@ -98,13 +99,15 @@ export default async function LeadsPage({
                   {enquiryUrl}
                 </Link>
               </p>
-              <a
-                href={qr}
-                download={`enquiries-${school.code}.svg`}
-                className="mt-3 inline-flex items-center rounded-xl bg-navy-900 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-navy-800"
-              >
-                Download the QR code
-              </a>
+              <QrDownloads
+                rows={qr.rows}
+                enquiryUrl={enquiryUrl}
+                schoolName={school.name}
+                primaryColor={school.primaryColor}
+                logoUrl={school.logoUrl}
+                phone={school.phone}
+                code={school.code}
+              />
             </div>
           </div>
         </Card>

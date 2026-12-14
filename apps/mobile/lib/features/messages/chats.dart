@@ -10,6 +10,7 @@ import '../../core/widgets/kid_sky.dart';
 import '../../core/widgets/kid_ui.dart';
 import '../../core/widgets/squish.dart';
 import '../auth/auth_controller.dart';
+import '../parent/children_controller.dart';
 
 /// Chats between a parent and their child's teacher, or the school office.
 ///
@@ -150,6 +151,47 @@ class ChatsController extends GetxController {
     }
   }
 
+  /// Who a parent can start a chat with about their child: the child's
+  /// teachers, then the school office. Empty when it can't be loaded.
+  Future<List<ChatPerson>> staffFor(String studentId) async {
+    try {
+      final data = await api.get<Map<String, dynamic>>(
+        '/chats/staff/$studentId',
+      );
+      return (data['items'] as List<dynamic>? ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .where((p) => p['userId'] is String)
+          .map(
+            (p) => ChatPerson(
+              id: p['userId'] as String,
+              name: p['name'] as String? ?? 'The school',
+            ),
+          )
+          .toList();
+    } on DioException {
+      return const [];
+    }
+  }
+
+  /// Starts a chat about a child with one person, or opens the one already
+  /// there. Returns its id, or null when it could not be started.
+  Future<String?> startWith({
+    required String studentId,
+    required String userId,
+  }) async {
+    try {
+      final chat = await api.post<Map<String, dynamic>>(
+        '/chats',
+        body: {'studentId': studentId, 'userId': userId},
+      );
+      final summary = ChatSummary.fromJson(chat);
+      if (!chats.any((c) => c.id == summary.id)) chats.insert(0, summary);
+      return summary.id;
+    } on DioException {
+      return null;
+    }
+  }
+
   /// A teacher starts a chat with a child's parent: the first guardian on the
   /// child's record, the primary one if there is one. Returns the chat's id, or
   /// null when no parent can be reached.
@@ -235,12 +277,47 @@ class ChatController extends GetxController {
   }
 }
 
-/// The chats, as a list on the sky page. A teacher also starts one with a
-/// family from here, through New chat.
+/// The chats, as a list on the sky page. Both sides start one from here with
+/// New chat: a teacher picks a class and a child, a parent picks their child's
+/// teacher or the school office.
 class ChatsView extends StatelessWidget {
-  const ChatsView({this.teacher = false, super.key});
+  const ChatsView({
+    this.teacher = false,
+    this.studentId,
+    this.childName,
+    super.key,
+  });
 
   final bool teacher;
+
+  /// The child a parent's new chat is about; the child chosen on Home when
+  /// not given.
+  final String? studentId;
+  final String? childName;
+
+  /// The child for a parent's New chat, if there is one.
+  (String, String)? _child() {
+    if (studentId != null) return (studentId!, childName ?? 'your child');
+    if (!Get.isRegistered<ChildrenController>()) return null;
+    final selected = Get.find<ChildrenController>().selected;
+    return selected == null ? null : (selected.id, selected.firstName);
+  }
+
+  Widget? _newChatButton(BuildContext context) {
+    final child = teacher ? null : _child();
+    if (!teacher && child == null) return null;
+    return FloatingActionButton.extended(
+      onPressed: () => showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        builder: (_) => teacher
+            ? const _NewChatSheet()
+            : _ParentNewChatSheet(studentId: child!.$1, childName: child.$2),
+      ),
+      icon: const Icon(Icons.add_comment_rounded),
+      label: const Text('New chat'),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -257,17 +334,7 @@ class ChatsView extends StatelessWidget {
           ? 'Talk with the families of your classes.'
           : 'Talk with your child’s teacher and the school office.',
       showChild: false,
-      floatingActionButton: teacher
-          ? FloatingActionButton.extended(
-              onPressed: () => showModalBottomSheet<void>(
-                context: context,
-                isScrollControlled: true,
-                builder: (_) => const _NewChatSheet(),
-              ),
-              icon: const Icon(Icons.add_comment_rounded),
-              label: const Text('New chat'),
-            )
-          : null,
+      floatingActionButton: _newChatButton(context),
       child: Obx(() {
         final chats = controller.chats.toList();
         if (controller.isLoading.value && chats.isEmpty) {
@@ -292,8 +359,8 @@ class ChatsView extends StatelessWidget {
               colour: _mine,
               title: 'No chats yet',
               text:
-                  'Write to your child’s teacher from here, or wait for the '
-                  'teacher to write to you.',
+                  'Tap New chat to write to your child’s teacher or the '
+                  'school office.',
             ),
           );
         }
@@ -863,6 +930,106 @@ class _NewChatSheetState extends State<_NewChatSheet> {
                   title: Text(child['fullName'] as String? ?? ''),
                   trailing: const Icon(Icons.chat_bubble_outline_rounded),
                   onTap: () => _startWith(child),
+                ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A parent picks who to write to about their child: a teacher, or the office.
+/// A chat that already exists is opened, not doubled.
+class _ParentNewChatSheet extends StatefulWidget {
+  const _ParentNewChatSheet({required this.studentId, required this.childName});
+
+  final String studentId;
+  final String childName;
+
+  @override
+  State<_ParentNewChatSheet> createState() => _ParentNewChatSheetState();
+}
+
+class _ParentNewChatSheetState extends State<_ParentNewChatSheet> {
+  List<ChatPerson> _people = const [];
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
+  }
+
+  Future<void> _load() async {
+    final people = await Get.find<ChatsController>().staffFor(widget.studentId);
+    if (mounted) {
+      setState(() {
+        _people = people;
+        _loading = false;
+      });
+    }
+  }
+
+  Future<void> _startWith(ChatPerson person) async {
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final id = await Get.find<ChatsController>().startWith(
+      studentId: widget.studentId,
+      userId: person.id,
+    );
+    if (!mounted) return;
+    if (id == null) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Could not start the chat. Try again.')),
+      );
+      return;
+    }
+    navigator.pop();
+    await Get.to<void>(
+      () => ChatView(
+        chatId: id,
+        title: person.name,
+        subtitle: 'About ${widget.childName}',
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Write to someone about ${widget.childName}',
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 12),
+            if (_loading)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 24),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else if (_people.isEmpty)
+              const Text('Could not load the teachers. Try again.')
+            else
+              for (final person in _people)
+                ListTile(
+                  leading: Icon(
+                    person.name == 'School office'
+                        ? Icons.apartment_rounded
+                        : Icons.school_rounded,
+                  ),
+                  title: Text(person.name),
+                  trailing: const Icon(Icons.chat_bubble_outline_rounded),
+                  onTap: () => _startWith(person),
                 ),
           ],
         ),

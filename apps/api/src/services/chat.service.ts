@@ -466,3 +466,53 @@ export async function childFamily(
     })),
   };
 }
+
+/**
+ * Who a parent can start a chat with about their child: each teacher who
+ * teaches the child now (a live class assignment), and the school office.
+ * Only for the child's own parents.
+ */
+export async function chatStaffFor(studentId: string): Promise<{
+  items: Array<{ userId: string; name: string; role: 'TEACHER' | 'OFFICE' }>;
+}> {
+  const context = getRequestContext();
+  if (!context) throw ApiError.unauthenticated();
+  if (context.role !== 'PARENT') {
+    throw ApiError.forbidden('Only a parent picks who to chat with');
+  }
+  await assertCanReadStudent(studentId);
+
+  const enrolments = await prisma.studentEnrolment.findMany({
+    where: { studentId, status: 'ACTIVE' },
+    select: { classroomId: true },
+  });
+  const assignments = await prisma.classroomTeacher.findMany({
+    where: {
+      endedOn: null,
+      classroomId: { in: enrolments.map((e) => e.classroomId) },
+    },
+    select: { userId: true },
+  });
+  const teacherIds = [...new Set(assignments.map((a) => a.userId))];
+
+  const [teachers, office] = await Promise.all([
+    prisma.user.findMany({
+      where: { id: { in: teacherIds }, role: 'TEACHER', status: 'ACTIVE' },
+      select: { id: true, name: true },
+      orderBy: { name: 'asc' },
+    }),
+    // The office is one person to the family: the school's first admin.
+    prisma.user.findFirst({
+      where: { role: 'SCHOOL_ADMIN', status: 'ACTIVE' },
+      select: { id: true },
+      orderBy: { createdAt: 'asc' },
+    }),
+  ]);
+
+  return {
+    items: [
+      ...teachers.map((t) => ({ userId: t.id, name: t.name, role: 'TEACHER' as const })),
+      ...(office ? [{ userId: office.id, name: 'School office', role: 'OFFICE' as const }] : []),
+    ],
+  };
+}

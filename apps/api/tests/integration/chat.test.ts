@@ -156,6 +156,38 @@ describe.skipIf(!dbUp)('parent and teacher chat', () => {
     });
   });
 
+  describe('who a parent can start a chat with', () => {
+    it('lists the child’s teacher and the school office', async () => {
+      const res = await api.get(`${BASE}/chats/staff/${school.studentId}`).set(auth(parent));
+      expect(res.status).toBe(200);
+      const ids = res.body.items.map((p: { userId: string }) => p.userId);
+      expect(ids).toContain(school.teacherId);
+      expect(ids).toContain(school.adminId);
+      const office = res.body.items.find((p: { userId: string }) => p.userId === school.adminId);
+      expect(office.role).toBe('OFFICE');
+      const teacherRow = res.body.items.find(
+        (p: { userId: string }) => p.userId === school.teacherId,
+      );
+      expect(teacherRow.role).toBe('TEACHER');
+    });
+
+    it('does not list a teacher who does not teach the child', async () => {
+      const res = await api.get(`${BASE}/chats/staff/${school.studentId}`).set(auth(parent));
+      const ids = res.body.items.map((p: { userId: string }) => p.userId);
+      expect(ids).not.toContain(secondTeacherId);
+    });
+
+    it('does not answer about a child who is not theirs', async () => {
+      const res = await api.get(`${BASE}/chats/staff/${outsiderChildId}`).set(auth(parent));
+      expect(res.status).toBe(404);
+    });
+
+    it('is only for parents', async () => {
+      const res = await api.get(`${BASE}/chats/staff/${school.studentId}`).set(auth(teacher));
+      expect(res.status).toBe(403);
+    });
+  });
+
   describe('who a child’s family is, for starting a chat', () => {
     it('lets a teacher of the class see the child’s parents, with their ids', async () => {
       const res = await api.get(`${BASE}/chats/family/${school.studentId}`).set(auth(teacher));

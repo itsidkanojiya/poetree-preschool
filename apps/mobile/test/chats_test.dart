@@ -101,6 +101,12 @@ class _Api implements HttpClientAdapter {
           {'studentId': 's1', 'fullName': 'Aarav Shah'},
         ],
       },
+      ('GET', '/chats/staff/s1') => {
+        'items': [
+          {'userId': 'u-teacher', 'name': 'Anita Deshmukh', 'role': 'TEACHER'},
+          {'userId': 'u-office', 'name': 'School office', 'role': 'OFFICE'},
+        ],
+      },
       ('GET', '/chats/family/s1') => {
         'items': [
           {'userId': 'u-parent', 'name': 'Meera Shah', 'isPrimary': true},
@@ -318,6 +324,41 @@ void main() {
 
       expect(tester.takeException(), isNull);
     });
+  });
+
+  group('a parent starting a chat', () {
+    testWidgets(
+      'New chat lists the teacher and the office, and a tap opens the chat',
+      (tester) async {
+        await _phone(tester, const Size(390, 844));
+        final api = _install();
+        Get.put(ChatsController());
+
+        await tester.pumpWidget(
+          GetMaterialApp(
+            theme: AppTheme.light,
+            home: const ChatsView(studentId: 's1', childName: 'Aarav'),
+          ),
+        );
+        await _settle(tester);
+        await tester.tap(find.widgetWithText(FloatingActionButton, 'New chat'));
+        await _settle(tester);
+
+        expect(find.text('School office'), findsOneWidget);
+        expect(find.text('Anita Deshmukh'), findsWidgets);
+
+        await tester.tap(find.text('School office'));
+        await _settle(tester);
+        await _settle(tester);
+
+        final post = api.sent.firstWhere(
+          (s) => s.$1 == 'POST' && s.$2 == '/chats',
+        );
+        expect(post.$3, {'studentId': 's1', 'userId': 'u-office'});
+        expect(find.text('The school can read this chat.'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 
   group('a teacher starting a chat', () {

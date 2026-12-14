@@ -42,6 +42,16 @@ chatRouter.post(
   }),
 );
 
+/** The child's teachers and the school office, so a parent can start a chat. */
+chatRouter.get(
+  '/staff/:id',
+  access,
+  validate({ params: idParamSchema }),
+  asyncHandler(async (req, res) => {
+    res.json(await chats.chatStaffFor(params<{ id: string }>(req).id));
+  }),
+);
+
 /** The parents of a child, so a teacher can start a chat with one of them. */
 chatRouter.get(
   '/family/:id',

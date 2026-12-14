@@ -28,6 +28,8 @@ describe.skipIf(!dbUp)('parent and teacher chat', () => {
   let otherAdmin: Session;
   let parentUserId: string;
   let secondTeacherId: string;
+  let subjectTeacher: Session;
+  let subjectTeacherId: string;
   let outsiderChildId: string;
 
   /** The chat between the seeded teacher and parent, made in the first test. */
@@ -72,6 +74,31 @@ describe.skipIf(!dbUp)('parent and teacher chat', () => {
     await db.teacherProfile.create({ data: { userId: second.id, schoolId: school.id } });
     secondTeacherId = second.id;
     secondTeacher = await login('second@alpha.test');
+
+    // Someone who takes the child's own class but is not its class teacher.
+    // A parent writes to the class teacher, not to everyone who teaches them.
+    const subject = await db.user.create({
+      data: {
+        schoolId: school.id,
+        scopeKey: school.id,
+        name: 'Subject Teacher',
+        email: 'subject@alpha.test',
+        passwordHash: bcrypt.hashSync(TEST_PASSWORD, 4),
+        role: 'TEACHER',
+        status: 'ACTIVE',
+      },
+    });
+    await db.teacherProfile.create({ data: { userId: subject.id, schoolId: school.id } });
+    await db.classroomTeacher.create({
+      data: {
+        schoolId: school.id,
+        classroomId: school.classroomId,
+        userId: subject.id,
+        role: 'SUBJECT_TEACHER',
+      },
+    });
+    subjectTeacherId = subject.id;
+    subjectTeacher = await login('subject@alpha.test');
 
     // A child in a class this teacher does not take, with no parent at all.
     const level = await db.classLevel.findFirstOrThrow({ where: { code: 'JUNIOR_KG' } });
@@ -136,6 +163,20 @@ describe.skipIf(!dbUp)('parent and teacher chat', () => {
       expect(res.status).toBe(404);
     });
 
+    it('refuses a parent a chat with a subject teacher of their child’s class', async () => {
+      const res = await start(parent, { studentId: school.studentId, userId: subjectTeacherId });
+      expect(res.status).toBe(404);
+    });
+
+    it('still lets a subject teacher write to the family first', async () => {
+      const res = await start(subjectTeacher, {
+        studentId: school.studentId,
+        userId: parentUserId,
+      });
+      expect(res.status).toBe(201);
+      expect(res.body.staff.id).toBe(subjectTeacherId);
+    });
+
     it('refuses a teacher a chat about a child outside their classes', async () => {
       const res = await start(teacher, { studentId: outsiderChildId, userId: parentUserId });
       expect(res.status).toBe(404);
@@ -171,6 +212,13 @@ describe.skipIf(!dbUp)('parent and teacher chat', () => {
       expect(teacherRow.role).toBe('TEACHER');
     });
 
+    it('lists only the class teacher, not everyone who takes the class', async () => {
+      const res = await api.get(`${BASE}/chats/staff/${school.studentId}`).set(auth(parent));
+      const ids = res.body.items.map((p: { userId: string }) => p.userId);
+      expect(ids).toContain(school.teacherId);
+      expect(ids).not.toContain(subjectTeacherId);
+    });
+
     it('does not list a teacher who does not teach the child', async () => {
       const res = await api.get(`${BASE}/chats/staff/${school.studentId}`).set(auth(parent));
       const ids = res.body.items.map((p: { userId: string }) => p.userId);
@@ -197,6 +245,13 @@ describe.skipIf(!dbUp)('parent and teacher chat', () => {
 
     it('does not show a child outside the teacher’s classes', async () => {
       const res = await api.get(`${BASE}/chats/family/${outsiderChildId}`).set(auth(teacher));
+      expect(res.status).toBe(404);
+    });
+
+    it('does not show a family to a teacher of another class', async () => {
+      const res = await api
+        .get(`${BASE}/chats/family/${school.studentId}`)
+        .set(auth(secondTeacher));
       expect(res.status).toBe(404);
     });
 

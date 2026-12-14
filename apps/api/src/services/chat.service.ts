@@ -250,10 +250,16 @@ async function assertStaffTeachesChild(staffUserId: string, studentId: string): 
     where: { studentId, status: 'ACTIVE' },
     select: { classroomId: true },
   });
+  // The class teacher only. An assistant and the subject teachers take the
+  // same class, and a family writing to the school should have one teacher to
+  // write to rather than a list of staff to choose between. The teachers this
+  // leaves out can still write to the family first — that path is
+  // assertCanReadStudent, not this one.
   const teaches = await prisma.classroomTeacher.findFirst({
     where: {
       userId: staffUserId,
       endedOn: null,
+      role: 'CLASS_TEACHER',
       classroomId: { in: enrolments.map((e) => e.classroomId) },
     },
     select: { id: true },
@@ -468,9 +474,12 @@ export async function childFamily(
 }
 
 /**
- * Who a parent can start a chat with about their child: each teacher who
- * teaches the child now (a live class assignment), and the school office.
- * Only for the child's own parents.
+ * Who a parent can start a chat with about their child: their class teacher,
+ * and the school office. Only for the child's own parents.
+ *
+ * Not the assistant or the subject teachers, who take the same class — a
+ * family should have one teacher to write to, not a staff list to pick from.
+ * Any of them may still write to the family first.
  */
 export async function chatStaffFor(studentId: string): Promise<{
   items: Array<{ userId: string; name: string; role: 'TEACHER' | 'OFFICE' }>;
@@ -486,9 +495,12 @@ export async function chatStaffFor(studentId: string): Promise<{
     where: { studentId, status: 'ACTIVE' },
     select: { classroomId: true },
   });
+  // Their class teacher, not everyone who takes the class — the same rule the
+  // guard above applies when the chat is actually started.
   const assignments = await prisma.classroomTeacher.findMany({
     where: {
       endedOn: null,
+      role: 'CLASS_TEACHER',
       classroomId: { in: enrolments.map((e) => e.classroomId) },
     },
     select: { userId: true },

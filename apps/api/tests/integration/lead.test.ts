@@ -1,123 +1,154 @@
-import { describe, it, expect, beforeEach } from 'vitest';
-import request from 'supertest';
-import { app } from '../../src/server.js';
-import { prisma } from '../../src/db/prisma.js';
+import { beforeAll, describe, expect, it } from 'vitest';
+import {
+  isDatabaseReachable,
+  resetDatabase,
+  seedBaseline,
+  seedSchool,
+  type TestSchool,
+} from '../helpers/db.js';
+import { api, auth, BASE, login, type Session } from '../helpers/api.js';
+import { prismaUnscoped as db } from '../../src/db/prisma.js';
 
-// Mock token for testing (in real scenario, would be a valid JWT)
-const getMockToken = async (userId: string) => {
-  // For now, return a placeholder; real tests would use a JWT library
-  return 'mock-token-' + userId;
-};
+const dbUp = await isDatabaseReachable();
 
-describe('Lead API Integration', () => {
-  let schoolId: string;
-  let token: string;
+/**
+ * Admission enquiries from the QR code on the school's gate: a family leaves a
+ * name and a number without signing in, and the office works through the list.
+ */
+describe.skipIf(!dbUp)('admission enquiries', () => {
+  let school: TestSchool;
+  let other: TestSchool;
+  let admin: Session;
+  let teacher: Session;
+  let parent: Session;
 
-  beforeEach(async () => {
-    // Create test school and user
-    const pub = await prisma.publication.findFirst();
-    const school = await prisma.school.create({
-      data: {
-        name: 'Test School',
-        code: 'lead-test-' + Date.now(),
-        slug: 'lead-test-' + Date.now(),
-        publicationId: pub!.id,
-      },
-    });
-    schoolId = school.id;
+  const enquire = (code: string, body: Record<string, unknown>) =>
+    api.post(`${BASE}/public/schools/${code}/leads`).send(body);
 
-    const user = await prisma.user.create({
-      data: {
-        schoolId,
-        role: 'SCHOOL_ADMIN',
-        email: 'admin-lead-' + Date.now() + '@test.com',
-        passwordHash: 'hashed',
-        status: 'ACTIVE',
-      },
-    });
+  const valid = {
+    parentName: 'Meera Shah',
+    parentPhone: '+91 98200 00001',
+    childName: 'Aarav Shah',
+  };
 
-    token = await getMockToken(user.id);
+  beforeAll(async () => {
+    await resetDatabase();
+    const baseline = await seedBaseline();
+    school = await seedSchool(baseline, 'alpha', 'Alpha Preschool');
+    other = await seedSchool(baseline, 'beta', 'Beta Preschool');
+    admin = await login(school.adminEmail);
+    teacher = await login(school.teacherEmail);
+    parent = await login(school.parentPhone);
   });
 
-  it('POST /leads creates lead without auth (public)', async () => {
-    const res = await request(app)
-      .post('/api/v1/leads')
-      .query({ schoolId })
-      .send({
-        parentName: 'John Doe',
-        parentPhone: '9876543210',
-        parentEmail: 'john@example.com',
-        childName: null,
-        classLevelInterest: null,
-        childAgeMonths: null,
-      });
+  it('takes an enquiry from a family who is not signed in', async () => {
+    const res = await enquire(school.code, valid);
 
-    expect(res.status).toBe(201);
-    expect(res.body.success).toBe(true);
-    expect(res.body.message).toContain('9876543210');
-    expect(res.body.leadId).toBeDefined();
+    expect(res.status).toBe(202);
+    expect(res.body).toEqual({ received: true });
+
+    const row = await db.lead.findFirstOrThrow({ where: { schoolId: school.id } });
+    expect(row.parentName).toBe('Meera Shah');
+    expect(row.childName).toBe('Aarav Shah');
+    expect(row.status).toBe('INQUIRED');
   });
 
-  it('POST /leads rejects invalid phone', async () => {
-    const res = await request(app)
-      .post('/api/v1/leads')
-      .query({ schoolId })
-      .send({
-        parentName: 'John',
-        parentPhone: 'invalid',
-        parentEmail: null,
-        childName: null,
-        classLevelInterest: null,
-        childAgeMonths: null,
-      });
+  /**
+   * "+91 98200 00001" and "9820000001" are one family. Stored as the last ten
+   * digits so the office does not get the same number twice.
+   */
+  it('stores the number as its last ten digits', async () => {
+    const row = await db.lead.findFirstOrThrow({ where: { schoolId: school.id } });
+    expect(row.parentPhone).toBe('9820000001');
+  });
+
+  it('accepts a repeat enquiry without adding a second row or rewriting the first', async () => {
+    const res = await enquire(school.code, {
+      parentName: 'Somebody Else',
+      parentPhone: '9820000001',
+    });
+
+    expect(res.status).toBe(202);
+    const rows = await db.lead.findMany({ where: { schoolId: school.id } });
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.parentName).toBe('Meera Shah');
+  });
+
+  it('keeps the same number at another school apart', async () => {
+    await enquire(other.code, { parentName: 'Meera Shah', parentPhone: '9820000001' });
+
+    expect(await db.lead.count({ where: { schoolId: other.id } })).toBe(1);
+  });
+
+  it('refuses a number that is not one', async () => {
+    const res = await enquire(school.code, { parentName: 'Nobody', parentPhone: 'ring me' });
 
     expect(res.status).toBe(400);
   });
 
-  it('POST /leads missing schoolId returns 400', async () => {
-    const res = await request(app)
-      .post('/api/v1/leads')
-      .send({
-        parentName: 'John',
-        parentPhone: '9876543210',
-        parentEmail: null,
-        childName: null,
-        classLevelInterest: null,
-        childAgeMonths: null,
-      });
+  it('refuses an enquiry for a school that does not exist', async () => {
+    const res = await enquire('nosuchschool', valid);
 
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(404);
   });
 
-  it('POST /leads duplicate phone returns 409', async () => {
-    // Create first lead
-    const res1 = await request(app)
-      .post('/api/v1/leads')
-      .query({ schoolId })
-      .send({
-        parentName: 'A',
-        parentPhone: '1111111111',
-        parentEmail: null,
-        childName: null,
-        classLevelInterest: null,
-        childAgeMonths: null,
-      });
+  it('shows the office its own enquiries and nobody else’s', async () => {
+    const res = await api.get(`${BASE}/leads`).set(auth(admin));
 
-    expect(res1.status).toBe(201);
+    expect(res.status).toBe(200);
+    expect(res.body.items).toHaveLength(1);
+    expect(res.body.items[0].parentName).toBe('Meera Shah');
+    expect(res.body.items[0].parentPhone).toBe('9820000001');
+  });
 
-    // Try to create with same phone
-    const res2 = await request(app)
-      .post('/api/v1/leads')
-      .query({ schoolId })
-      .send({
-        parentName: 'B',
-        parentPhone: '1111111111',
-        parentEmail: null,
-        childName: null,
-        classLevelInterest: null,
-        childAgeMonths: null,
-      });
+  it('finds an enquiry by a number typed with spaces', async () => {
+    const res = await api.get(`${BASE}/leads?search=98200 00001`).set(auth(admin));
 
-    expect(res2.status).toBe(409);
+    expect(res.status).toBe(200);
+    expect(res.body.items).toHaveLength(1);
+  });
+
+  it('records who the office has rung, and when', async () => {
+    const lead = await db.lead.findFirstOrThrow({ where: { schoolId: school.id } });
+    const res = await api
+      .put(`${BASE}/leads/${lead.id}/status`)
+      .set(auth(admin))
+      .send({ status: 'CONTACTED', followUpNotes: 'Rang, visiting Friday.' });
+
+    expect(res.status).toBe(200);
+    expect(res.body.status).toBe('CONTACTED');
+    expect(res.body.followUpNotes).toBe('Rang, visiting Friday.');
+    expect(res.body.lastContactedAt).not.toBeNull();
+    expect(res.body.convertedAt).toBeNull();
+  });
+
+  it('dates the admission when the family joins', async () => {
+    const lead = await db.lead.findFirstOrThrow({ where: { schoolId: school.id } });
+    const res = await api
+      .put(`${BASE}/leads/${lead.id}/status`)
+      .set(auth(admin))
+      .send({ status: 'CONVERTED' });
+
+    expect(res.status).toBe(200);
+    expect(res.body.convertedAt).not.toBeNull();
+  });
+
+  it('will not show one school’s enquiry to another school', async () => {
+    const lead = await db.lead.findFirstOrThrow({ where: { schoolId: other.id } });
+    const res = await api.get(`${BASE}/leads/${lead.id}`).set(auth(admin));
+
+    expect(res.status).toBe(404);
+  });
+
+  it('keeps parents out of the list', async () => {
+    expect((await api.get(`${BASE}/leads`).set(auth(parent))).status).toBe(403);
+  });
+
+  it('keeps a teacher without the office switch out of the list', async () => {
+    expect((await api.get(`${BASE}/leads`).set(auth(teacher))).status).toBe(403);
+  });
+
+  it('asks anyone else to sign in', async () => {
+    expect((await api.get(`${BASE}/leads`)).status).toBe(401);
   });
 });

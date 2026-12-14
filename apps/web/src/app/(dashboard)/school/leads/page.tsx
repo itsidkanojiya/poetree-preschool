@@ -1,159 +1,171 @@
-'use client';
-
-import { useState, useEffect } from 'react';
+import type { Metadata } from 'next';
 import Link from 'next/link';
+import type { LeadSummary, Paginated, SchoolProfile } from '@poetree/shared';
+import { apiFetch } from '@/lib/api';
+import { Card, EmptyState, Notice, PageHeader, Pill } from '@/components/ui/layout';
+import { Pagination } from '@/components/ui/table';
+import { FollowUp } from './follow-up';
 
-const statusColors: Record<string, string> = {
-  INQUIRED: 'bg-blue-100 text-blue-800',
-  CONTACTED: 'bg-yellow-100 text-yellow-800',
-  INTERESTED: 'bg-green-100 text-green-800',
-  READY_TO_ADMIT: 'bg-purple-100 text-purple-800',
-  CONVERTED: 'bg-gray-100 text-gray-800',
-  REJECTED: 'bg-red-100 text-red-800',
+export const metadata: Metadata = { title: 'Enquiries · Poetree' };
+
+const TABS: Array<{ key: string; label: string }> = [
+  { key: '', label: 'All' },
+  { key: 'INQUIRED', label: 'To ring' },
+  { key: 'CONTACTED', label: 'Rung' },
+  { key: 'INTERESTED', label: 'Interested' },
+  { key: 'READY_TO_ADMIT', label: 'Ready to admit' },
+  { key: 'CONVERTED', label: 'Joined' },
+  { key: 'REJECTED', label: 'Not coming' },
+];
+
+const TONES: Record<string, 'neutral' | 'brand' | 'gold' | 'good' | 'bad'> = {
+  INQUIRED: 'gold',
+  CONTACTED: 'brand',
+  INTERESTED: 'brand',
+  READY_TO_ADMIT: 'brand',
+  CONVERTED: 'good',
+  REJECTED: 'neutral',
 };
 
-export default function LeadsPage() {
-  const [leads, setLeads] = useState<any[]>([]);
-  const [status, setStatus] = useState<string>('');
-  const [search, setSearch] = useState<string>('');
-  const [page, setPage] = useState(1);
-  const [loading, setLoading] = useState(false);
-  const [total, setTotal] = useState(0);
+const months = (value: number) =>
+  value < 24 ? `${value} months old` : `${Math.floor(value / 12)} years old`;
 
-  useEffect(() => {
-    const loadLeads = async () => {
-      setLoading(true);
-      const params = new URLSearchParams();
-      if (status) params.append('status', status);
-      if (search) params.append('search', search);
-      params.append('page', String(page));
-      params.append('limit', '20');
+/**
+ * Families who scanned the QR code on the gate and left a number.
+ *
+ * Earlier than a registration: nobody has an account, nobody has filled in a
+ * form, and the only thing the school can do is ring them back. The list is
+ * the call sheet.
+ */
+export default async function LeadsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string; search?: string; status?: string }>;
+}) {
+  const { page = '1', search, status = '' } = await searchParams;
 
-      const res = await fetch(`/api/v1/leads?${params}`, {
-        headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` },
-      });
+  const [leads, school] = await Promise.all([
+    apiFetch<Paginated<LeadSummary>>('/leads', {
+      query: { page, pageSize: 20, search, ...(status ? { status } : {}) },
+    }),
+    apiFetch<SchoolProfile>('/school/profile'),
+  ]);
 
-      if (res && res.ok) {
-        const result = (await res.json()) as any;
-        setLeads(result.leads);
-        setTotal(result.total);
-      }
-      setLoading(false);
-    };
-    loadLeads();
-  }, [status, search, page]);
-
-  const handleConvert = async (leadId: string) => {
-    if (!confirm('Convert this lead to a registration?')) return;
-    const res = await fetch(`/api/v1/leads/${leadId}/convert`, {
-      method: 'POST',
-      headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` },
-    });
-
-    if (res && res.ok) {
-      alert('Converted to registration');
-      setLeads(leads.filter(l => l.id !== leadId));
-    }
-  };
+  const enquiryPath = `/enquire/${school.code}`;
 
   return (
-    <div className="p-6 bg-white rounded-lg shadow">
-      <h1 className="text-2xl font-bold mb-6">Admission Leads</h1>
+    <>
+      <PageHeader
+        title="Enquiries"
+        description="Families who scanned the code at the gate and left a number. Ring them back, note what was said, and admit the ones who join."
+      />
 
-      <div className="flex gap-4 mb-6">
-        <select
-          value={status}
-          onChange={(e) => { setStatus(e.target.value); setPage(1); }}
-          className="px-4 py-2 border rounded-lg"
-        >
-          <option value="">All Status</option>
-          <option value="INQUIRED">Inquired</option>
-          <option value="CONTACTED">Contacted</option>
-          <option value="INTERESTED">Interested</option>
-          <option value="READY_TO_ADMIT">Ready to Admit</option>
-          <option value="CONVERTED">Converted</option>
-          <option value="REJECTED">Rejected</option>
-        </select>
-
-        <input
-          type="text"
-          placeholder="Search by phone or name..."
-          value={search}
-          onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-          className="px-4 py-2 border rounded-lg flex-1"
-        />
+      <div className="mb-5">
+        <Notice tone="info" title="The form families fill in">
+          <p>
+            Put this address on a poster or a QR code at the gate:{' '}
+            <Link href={enquiryPath} className="font-medium underline underline-offset-4">
+              {enquiryPath}
+            </Link>
+            . It asks for a name and a number and opens for anyone — no sign-in.
+          </p>
+        </Notice>
       </div>
 
-      {loading ? (
-        <div className="text-center py-6 text-gray-500">Loading...</div>
-      ) : leads.length === 0 ? (
-        <div className="text-center py-6 text-gray-500">No leads found.</div>
+      <div className="mb-5 flex flex-wrap gap-2">
+        {TABS.map((tab) => (
+          <Link
+            key={tab.key || 'all'}
+            href={tab.key ? `/school/leads?status=${tab.key}` : '/school/leads'}
+            className={`rounded-xl px-3.5 py-2 text-sm font-medium transition-colors ${
+              status === tab.key
+                ? 'bg-navy-900 text-white'
+                : 'bg-white text-navy-900 ring-1 ring-inset ring-navy-950/10 hover:bg-navy-50'
+            }`}
+          >
+            {tab.label}
+          </Link>
+        ))}
+      </div>
+
+      <form className="mb-5 flex max-w-md gap-2" action="/school/leads">
+        {status ? <input type="hidden" name="status" value={status} /> : null}
+        <input
+          type="search"
+          name="search"
+          defaultValue={search ?? ''}
+          placeholder="A name or a number"
+          aria-label="Search enquiries"
+          className="w-full rounded-xl border-0 bg-white px-3.5 py-2.5 text-base shadow-sm ring-1 ring-inset ring-navy-950/15 sm:text-sm"
+        />
+        <button
+          type="submit"
+          className="shrink-0 rounded-xl bg-navy-900 px-4 py-2.5 text-sm font-medium text-white"
+        >
+          Search
+        </button>
+      </form>
+
+      {leads.items.length === 0 ? (
+        <EmptyState
+          title={search || status ? 'Nothing matches' : 'No enquiries yet'}
+          description={
+            search || status
+              ? 'Try another name or number, or clear the filter.'
+              : 'When a family scans the code at the gate, they appear here.'
+          }
+        />
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="bg-gray-100 border-b">
-              <tr>
-                <th className="px-4 py-2 text-left">Name</th>
-                <th className="px-4 py-2 text-left">Phone</th>
-                <th className="px-4 py-2 text-left">Child</th>
-                <th className="px-4 py-2 text-left">Status</th>
-                <th className="px-4 py-2 text-center">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {leads.map((lead) => (
-                <tr key={lead.id} className="border-b hover:bg-gray-50">
-                  <td className="px-4 py-2">{lead.parentName}</td>
-                  <td className="px-4 py-2 font-mono">{lead.parentPhone}</td>
-                  <td className="px-4 py-2">{lead.childName || '—'}</td>
-                  <td className="px-4 py-2">
-                    <span className={`px-2 py-1 rounded-full text-xs font-semibold ${statusColors[lead.status]}`}>
-                      {lead.status}
-                    </span>
-                  </td>
-                  <td className="px-4 py-2 text-center space-x-2">
-                    <Link href={`/school/leads/${lead.id}`} className="text-blue-600 hover:underline">
-                      View
-                    </Link>
-                    {lead.status !== 'CONVERTED' && (
-                      <button
-                        onClick={() => handleConvert(lead.id)}
-                        className="text-green-600 hover:underline"
-                      >
-                        Convert
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="space-y-4">
+          {leads.items.map((lead) => (
+            <Card key={lead.id}>
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-base font-semibold text-navy-950">{lead.parentName}</h2>
+                    <Pill tone={TONES[lead.status] ?? 'neutral'}>
+                      {TABS.find((t) => t.key === lead.status)?.label ?? lead.status}
+                    </Pill>
+                  </div>
+                  <p className="mt-1 text-sm text-slate-600">
+                    <a href={`tel:${lead.parentPhone}`} className="font-medium text-navy-800">
+                      {lead.parentPhone}
+                    </a>
+                    {lead.parentEmail ? ` · ${lead.parentEmail}` : null}
+                  </p>
+                  <p className="mt-1 text-sm text-slate-500">
+                    {[
+                      lead.childName,
+                      lead.classLevel?.name,
+                      lead.childAgeMonths === null ? null : months(lead.childAgeMonths),
+                    ]
+                      .filter(Boolean)
+                      .join(' · ') || 'Nothing said about the child'}
+                  </p>
+                  <p className="mt-1 text-xs text-slate-400">
+                    Left {new Date(lead.createdAt).toLocaleDateString('en-IN')}
+                    {lead.lastContactedAt
+                      ? ` · last rung ${new Date(lead.lastContactedAt).toLocaleDateString('en-IN')}`
+                      : null}
+                  </p>
+                </div>
+
+                <div className="w-full sm:max-w-xs">
+                  <FollowUp lead={lead} />
+                </div>
+              </div>
+            </Card>
+          ))}
         </div>
       )}
 
-      {total > 20 && (
-        <div className="flex justify-between items-center mt-4">
-          <span className="text-sm text-gray-600">
-            Showing {(page - 1) * 20 + 1} to {Math.min(page * 20, total)} of {total}
-          </span>
-          <div className="space-x-2">
-            <button
-              onClick={() => setPage(page - 1)}
-              disabled={page === 1}
-              className="px-3 py-1 border rounded disabled:opacity-50"
-            >
-              Prev
-            </button>
-            <button
-              onClick={() => setPage(page + 1)}
-              disabled={page * 20 >= total}
-              className="px-3 py-1 border rounded disabled:opacity-50"
-            >
-              Next
-            </button>
-          </div>
-        </div>
-      )}
-    </div>
+      <Pagination
+        page={leads.page}
+        totalPages={leads.totalPages}
+        total={leads.total}
+        basePath="/school/leads"
+        noun={['enquiry', 'enquiries']}
+      />
+    </>
   );
 }

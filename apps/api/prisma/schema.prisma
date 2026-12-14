@@ -686,6 +686,7 @@ model ClassLevel {
   activities    LearningActivity[]
   reportAreas   ReportArea[]
   registrations ParentRegistration[]
+  leads         Lead[]
 
   @@map("class_levels")
 }
@@ -890,7 +891,6 @@ model ParentRegistration {
   reviewedById    String?
   reviewedAt      DateTime?
   rejectionReason String?            @db.VarChar(300)
-  leadId          String?            @unique
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -900,7 +900,6 @@ model ParentRegistration {
   reviewedBy User?       @relation("RegistrationReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
   classLevel ClassLevel? @relation(fields: [classLevelId], references: [id], onDelete: SetNull)
   parentUser User?       @relation("RegistrationParentAccount", fields: [parentUserId], references: [id], onDelete: SetNull)
-  lead       Lead?       @relation(fields: [leadId], references: [id], onDelete: SetNull)
 
   /// The queue, and the duplicate checks, are both per school.
   ///
@@ -920,24 +919,38 @@ model ParentRegistration {
 ///
 /// One per school per phone number (unique constraint). No authentication
 /// required to submit.
+/// An admission enquiry left by a family who scanned the school's QR code,
+/// before any account, registration or child record exists.
+///
+/// The phone number is stored as its last ten digits, so the unique index below
+/// catches the same family enquiring twice however they typed it.
 model Lead {
-  id                           String     @id @default(cuid())
-  schoolId                     String
-  parentName                   String     @db.VarChar(120)
-  parentPhone                  String     @db.VarChar(20)
-  parentEmail                  String?    @db.VarChar(160)
-  childName                    String?    @db.VarChar(120)
-  classLevelInterest           String?    // ClassLevel.id
-  childAgeMonths               Int?       // Approx age to help office estimate level
-  status                       LeadStatus @default(INQUIRED)
-  followUpNotes                String?    @db.VarChar(500)
-  lastContactedAt              DateTime?
-  convertedAt                  DateTime?
-  createdAt                    DateTime   @default(now())
-  updatedAt                    DateTime   @updatedAt
+  id       String @id @default(cuid())
+  schoolId String
 
-  school                       School     @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  convertedToRegistration      ParentRegistration?
+  parentName  String  @db.VarChar(120)
+  parentPhone String  @db.VarChar(20)
+  parentEmail String? @db.VarChar(160)
+
+  childName String? @db.VarChar(120)
+  /// The standard the family asked about.
+  classLevelId   String?
+  /// Roughly how old the child is, to help the office place them.
+  childAgeMonths Int?
+
+  status        LeadStatus @default(INQUIRED)
+  followUpNotes String?    @db.VarChar(500)
+
+  lastContactedAt DateTime?
+  /// Set when the office admitted this family, for counting what the gate's QR
+  /// code actually brought in.
+  convertedAt     DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  school     School      @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  classLevel ClassLevel? @relation(fields: [classLevelId], references: [id], onDelete: SetNull)
 
   @@unique([schoolId, parentPhone])
   @@index([schoolId, status])

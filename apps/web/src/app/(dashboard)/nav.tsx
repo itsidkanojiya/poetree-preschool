@@ -9,6 +9,7 @@ import {
   IconCalendar,
   IconChart,
   IconClipboard,
+  IconUserPlus,
   IconDownload,
   IconClassroom,
   IconIdCard,
@@ -126,6 +127,8 @@ const SCHOOL_NAV: NavGroup[] = [
       { href: '/school/teachers', label: 'Teachers', icon: <IconTeacher size={18} /> },
       // Families waiting to be let in. Beside the people it will turn into.
       { href: '/school/registrations', label: 'Registrations', icon: <IconClipboard size={18} /> },
+      // Earlier still: a number left at the gate, before there is a registration.
+      { href: '/school/leads', label: 'Enquiries', icon: <IconUserPlus size={18} /> },
     ],
   },
   {

@@ -44,8 +44,8 @@ export const OFFICE_MODULE_INFO: Record<
     pages: ['/school/students', '/school/parents'],
   },
   leads: {
-    label: 'Admission Leads',
-    description: 'QR code inquiries, follow-up and conversion to registrations.',
+    label: 'Enquiries',
+    description: 'Families who left a number at the gate, and ringing them back.',
     pages: ['/school/leads'],
   },
   registrations: {

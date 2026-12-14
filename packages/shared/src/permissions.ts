@@ -60,7 +60,7 @@ export const PERMISSIONS = [
   // signed-in person who may be in one; reading every chat is the office's.
   'chat:send',
   'chat:manage',
-  // Admission leads from QR code inquiries: managing is office-only.
+  // Admission enquiries from the gate's QR code: the office works through them.
   'lead:manage',
   'timetable:read',
   'timetable:manage',

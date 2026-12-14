@@ -68,7 +68,14 @@ export type GuardianRelation = (typeof GUARDIAN_RELATIONS)[number];
 export const REGISTRATION_STATUSES = ['PENDING', 'APPROVED', 'REJECTED'] as const;
 export type RegistrationStatus = (typeof REGISTRATION_STATUSES)[number];
 
-export const LEAD_STATUSES = ['INQUIRED', 'CONTACTED', 'INTERESTED', 'READY_TO_ADMIT', 'CONVERTED', 'REJECTED'] as const;
+export const LEAD_STATUSES = [
+  'INQUIRED',
+  'CONTACTED',
+  'INTERESTED',
+  'READY_TO_ADMIT',
+  'CONVERTED',
+  'REJECTED',
+] as const;
 export type LeadStatus = (typeof LEAD_STATUSES)[number];
 
 /**
@@ -362,7 +369,6 @@ export const AUDIT_ACTIONS = [
   'CHAT_MESSAGE_DELETED',
   'LEAD_CREATED',
   'LEAD_STATUS_UPDATED',
-  'LEAD_CONVERTED',
   'HOMEWORK_DELETED',
   'HOMEWORK_SUBMITTED',
   'NOTICE_PUBLISHED',

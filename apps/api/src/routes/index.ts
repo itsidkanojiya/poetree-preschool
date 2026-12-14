@@ -51,13 +51,6 @@ apiRouter.use('/auth', authRouter);
 apiRouter.use('/public', publicRouter);
 
 /**
- * Lead intake: public POST, office-only GET/PUT/POST.
- * Mounted before secured so POST /leads is unauthenticated;
- * route handlers apply auth where needed.
- */
-apiRouter.use('/leads', leadRouter);
-
-/**
  * Everything past this point is authenticated, plan-gated and tenant-bound.
  * The order matters and is the whole security model:
  *
@@ -80,6 +73,7 @@ secured.use('/homework', homeworkRouter);
 secured.use('/classroom-posts', classroomPostRouter);
 secured.use('/family-messages', familyMessageRouter);
 secured.use('/chats', chatRouter);
+secured.use('/leads', leadRouter);
 secured.use('/notices', noticeRouter);
 secured.use('/fees', feeRouter);
 secured.use('/timetable', timetableRouter);

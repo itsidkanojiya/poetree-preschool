@@ -20,6 +20,19 @@ const PATHNAME_HEADER = 'x-pathname';
  */
 const PUBLIC_PATHS = new Set(['/login', '/blocked', '/privacy', '/delete-account']);
 
+/**
+ * The admission enquiry form, one path per school: `/enquire/<school code>`.
+ *
+ * A prefix rather than a fixed path because the school is in the path — it is
+ * what the QR code on the gate encodes, and the family scanning it has no
+ * account and never will until the office admits them.
+ */
+const PUBLIC_PREFIXES = ['/enquire/'];
+
+function isPublicPath(pathname: string): boolean {
+  return PUBLIC_PATHS.has(pathname) || PUBLIC_PREFIXES.some((p) => pathname.startsWith(p));
+}
+
 const API_BASE_URL = process.env.API_BASE_URL ?? 'http://127.0.0.1:4000/api/v1';
 
 interface RefreshResult {
@@ -67,7 +80,7 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
   const accessToken = request.cookies.get(ACCESS_COOKIE)?.value;
   const refreshToken = request.cookies.get(REFRESH_COOKIE)?.value;
 
-  if (PUBLIC_PATHS.has(pathname)) {
+  if (isPublicPath(pathname)) {
     // Already signed in? Skip the login screen.
     if (pathname === '/login' && accessToken && !needsRefresh(accessToken)) {
       const claims = readClaims(accessToken);

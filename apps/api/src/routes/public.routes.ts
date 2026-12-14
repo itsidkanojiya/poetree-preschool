@@ -2,10 +2,12 @@ import { Router, type Request } from 'express';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import {
+  createLeadSchema,
   deleteAccountSchema,
   sendOtpSchema,
   submitRegistrationSchema,
   verifyOtpSchema,
+  type CreateLeadInput,
   type DeleteAccountInput,
   type SendOtpInput,
   type SubmitRegistrationInput,
@@ -17,6 +19,7 @@ import { env } from '../config/env.js';
 import { loginRateLimitKey } from './auth.routes.js';
 import * as accountDeletion from '../services/accountDeletion.service.js';
 import * as registrationService from '../services/registration.service.js';
+import * as leadService from '../services/lead.service.js';
 import * as otpService from '../services/otp.service.js';
 import { prismaUnscoped } from '../db/prisma.js';
 import { ApiError } from '../lib/apiError.js';
@@ -377,6 +380,36 @@ publicRouter.post(
   validate({ body: deleteAccountSchema }),
   asyncHandler(async (req: Request, res) => {
     res.json(await accountDeletion.deleteAccountWithCredentials(body<DeleteAccountInput>(req)));
+  }),
+);
+
+/**
+ * An admission enquiry from the QR code on the school's gate.
+ *
+ * Looser than the registration limiter above: this asks for a name and a
+ * number, several families may scan the same code in one morning over the
+ * school's one Wi-Fi, and an enquiry opens no account. Tight enough that
+ * nobody fills the office's list from a script.
+ */
+const leadLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 30,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  skip: () => env.isTest,
+  message: {
+    error: { code: 'RATE_LIMITED', message: 'Too many enquiries. Try again in an hour.' },
+  },
+});
+
+publicRouter.post(
+  '/schools/:code/leads',
+  leadLimiter,
+  validate({ params: codeParamSchema, body: createLeadSchema }),
+  asyncHandler(async (req: Request, res) => {
+    const { code } = params<{ code: string }>(req);
+    // 202: the school has the number, and nothing else has happened.
+    res.status(202).json(await leadService.submitLead(code, body<CreateLeadInput>(req)));
   }),
 );
 

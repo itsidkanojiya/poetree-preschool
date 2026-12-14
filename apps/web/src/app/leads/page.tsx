@@ -1,9 +1,10 @@
 'use client';
 
+import { Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 
-export default function LeadsPage() {
+function LeadsForm() {
   const searchParams = useSearchParams();
   const schoolId = searchParams.get('schoolId') || '';
   const [submitted, setSubmitted] = useState(false);
@@ -153,5 +154,13 @@ export default function LeadsPage() {
         </p>
       </div>
     </div>
+  );
+}
+
+export default function LeadsPage() {
+  return (
+    <Suspense fallback={<div className="p-4">Loading...</div>}>
+      <LeadsForm />
+    </Suspense>
   );
 }

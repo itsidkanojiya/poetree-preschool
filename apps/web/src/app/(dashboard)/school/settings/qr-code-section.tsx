@@ -1,7 +1,5 @@
 'use client';
 
-import { useSession } from 'next-auth/react';
-
 export function QRCodeSection({ schoolId }: { schoolId: string }) {
   const qrUrl = `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/leads?schoolId=${schoolId}`;
 

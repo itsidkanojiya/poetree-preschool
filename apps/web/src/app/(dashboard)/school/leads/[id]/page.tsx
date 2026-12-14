@@ -12,18 +12,18 @@ export default function LeadDetailPage() {
   const [notes, setNotes] = useState('');
 
   useEffect(() => {
-    const fetch = async () => {
+    const fetchLead = async () => {
       const res = await fetch(`/api/v1/leads/${id}`, {
         headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` },
       });
-      if (res.ok) {
-        const result = await res.json();
+      if (res && res.ok) {
+        const result = (await res.json()) as any;
         setLead(result);
         setNotes(result.followUpNotes || '');
       }
       setLoading(false);
     };
-    fetch();
+    fetchLead();
   }, [id]);
 
   const handleStatusChange = async (newStatus: string) => {
@@ -37,8 +37,8 @@ export default function LeadDetailPage() {
       body: JSON.stringify({ status: newStatus, followUpNotes: notes }),
     });
 
-    if (res.ok) {
-      const result = await res.json();
+    if (res && res.ok) {
+      const result = (await res.json()) as any;
       setLead(result);
     }
     setUpdating(false);
@@ -51,8 +51,8 @@ export default function LeadDetailPage() {
       headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` },
     });
 
-    if (res.ok) {
-      const result = await res.json();
+    if (res && res.ok) {
+      const result = (await res.json()) as any;
       alert('Converted to registration: ' + result.registrationId);
     }
   };

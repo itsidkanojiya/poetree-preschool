@@ -21,7 +21,7 @@ export default function LeadsPage() {
   const [total, setTotal] = useState(0);
 
   useEffect(() => {
-    const fetch = async () => {
+    const loadLeads = async () => {
       setLoading(true);
       const params = new URLSearchParams();
       if (status) params.append('status', status);
@@ -33,14 +33,14 @@ export default function LeadsPage() {
         headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` },
       });
 
-      if (res.ok) {
-        const result = await res.json();
+      if (res && res.ok) {
+        const result = (await res.json()) as any;
         setLeads(result.leads);
         setTotal(result.total);
       }
       setLoading(false);
     };
-    fetch();
+    loadLeads();
   }, [status, search, page]);
 
   const handleConvert = async (leadId: string) => {
@@ -50,7 +50,7 @@ export default function LeadsPage() {
       headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` },
     });
 
-    if (res.ok) {
+    if (res && res.ok) {
       alert('Converted to registration');
       setLeads(leads.filter(l => l.id !== leadId));
     }

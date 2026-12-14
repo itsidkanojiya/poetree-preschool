@@ -14,6 +14,7 @@ import { z } from 'zod';
 export const OFFICE_MODULES = [
   'overview',
   'students',
+  'leads',
   'registrations',
   'fees',
   'classrooms',
@@ -41,6 +42,11 @@ export const OFFICE_MODULE_INFO: Record<
     label: 'Students & parents',
     description: 'Add and edit children and their families, documents and photos.',
     pages: ['/school/students', '/school/parents'],
+  },
+  leads: {
+    label: 'Admission Leads',
+    description: 'QR code inquiries, follow-up and conversion to registrations.',
+    pages: ['/school/leads'],
   },
   registrations: {
     label: 'Registrations',

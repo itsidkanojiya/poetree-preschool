@@ -100,6 +100,15 @@ enum RegistrationStatus {
   REJECTED
 }
 
+enum LeadStatus {
+  INQUIRED
+  CONTACTED
+  INTERESTED
+  READY_TO_ADMIT
+  CONVERTED
+  REJECTED
+}
+
 enum SubscriptionStatus {
   ACTIVE
   SUSPENDED
@@ -571,6 +580,7 @@ model School {
   subscriptions            SchoolSubscription[]
   auditLogs                AuditLog[]
   parentRegistrations      ParentRegistration[]
+  leads                    Lead[]
   otpChallenges            OtpChallenge[]
   galleryEvents            GalleryEvent[]
   galleryEventClassrooms   GalleryEventClassroom[]
@@ -880,6 +890,7 @@ model ParentRegistration {
   reviewedById    String?
   reviewedAt      DateTime?
   rejectionReason String?            @db.VarChar(300)
+  leadId          String?            @unique
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -889,6 +900,7 @@ model ParentRegistration {
   reviewedBy User?       @relation("RegistrationReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
   classLevel ClassLevel? @relation(fields: [classLevelId], references: [id], onDelete: SetNull)
   parentUser User?       @relation("RegistrationParentAccount", fields: [parentUserId], references: [id], onDelete: SetNull)
+  lead       Lead?       @relation(fields: [leadId], references: [id], onDelete: SetNull)
 
   /// The queue, and the duplicate checks, are both per school.
   ///
@@ -900,6 +912,36 @@ model ParentRegistration {
   @@index([schoolId, admissionNo])
   @@index([studentId])
   @@map("parent_registrations")
+}
+
+/// An inquiry from a prospective parent who scanned the QR code. Lightweight
+/// intake: name, phone, child's age range, class interest. Office follows up,
+/// marks status, and when ready to admit, converts to ParentRegistration.
+///
+/// One per school per phone number (unique constraint). No authentication
+/// required to submit.
+model Lead {
+  id                           String     @id @default(cuid())
+  schoolId                     String
+  parentName                   String     @db.VarChar(120)
+  parentPhone                  String     @db.VarChar(20)
+  parentEmail                  String?    @db.VarChar(160)
+  childName                    String?    @db.VarChar(120)
+  classLevelInterest           String?    // ClassLevel.id
+  childAgeMonths               Int?       // Approx age to help office estimate level
+  status                       LeadStatus @default(INQUIRED)
+  followUpNotes                String?    @db.VarChar(500)
+  lastContactedAt              DateTime?
+  convertedAt                  DateTime?
+  createdAt                    DateTime   @default(now())
+  updatedAt                    DateTime   @updatedAt
+
+  school                       School     @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  convertedToRegistration      ParentRegistration?
+
+  @@unique([schoolId, parentPhone])
+  @@index([schoolId, status])
+  @@map("leads")
 }
 
 /// Which way a code was sent. The two are the same problem with different

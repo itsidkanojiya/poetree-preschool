@@ -43,6 +43,9 @@ export const TENANT_MODELS = new Set<string>([
   // prismaUnscoped with a schoolId resolved from the school code in the path.
   // That is the deliberate exception, not an oversight.
   'ParentRegistration',
+  // A prospective parent's inquiry from a QR scan, before formal registration.
+  // Same exception: public endpoint, unauthenticated, uses prismaUnscoped.
+  'Lead',
   // A sign-up code, before there is a registration or an account.
   //
   // Only ever read and written by the public code routes, which have no request

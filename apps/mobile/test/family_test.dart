@@ -107,27 +107,14 @@ void main() {
     BrandingService.current = Branding.fallback();
   });
 
-  test('registering proves both mobiles and the email, and sends the class '
-      'and the second contact', () async {
+  test('registering sends the class and the second contact, and asks for '
+      'no codes', () async {
     final api = _install();
     final registration = Get.put(RegistrationController());
     await registration.loadStandards();
 
     // The school's own standards, for the class.
     expect(registration.standards.map((s) => s.name), ['Nursery', 'Junior KG']);
-
-    final sent = await registration.sendAllCodes(
-      phone: '+919820011001',
-      secondPhone: '+919820011002',
-      email: 'family@example.test',
-    );
-    expect(sent, isTrue);
-    expect(
-      api.sent.where((k) => k.endsWith('/otp/send')).length,
-      3,
-      reason: 'the father’s mobile, the second mobile, and the email',
-    );
-    expect(registration.secondOtp.challengeId.value, 'challenge-2');
 
     await registration.submit(
       studentFirstName: 'Diya',
@@ -152,9 +139,13 @@ void main() {
     expect(body['address'], '12 Lake Road, Pune');
     expect(body['secondContactRelation'], 'GUARDIAN');
     expect(body['motherName'], 'Kavita Rao');
-    expect(body['motherPhoneChallengeId'], 'challenge-2');
     expect(body['motherEmail'], 'kavita@example.test');
     expect(registration.isSent.value, isTrue);
+    // Nothing is proved before the form is sent.
+    expect(body.containsKey('phoneChallengeId'), isFalse);
+    expect(body.containsKey('emailChallengeId'), isFalse);
+    expect(body.containsKey('motherPhoneChallengeId'), isFalse);
+    expect(api.sent.where((k) => k.contains('/otp/')), isEmpty);
   });
 
   testWidgets('asking for another child sends it to the school, and lists '

@@ -34,17 +34,7 @@ describe.skipIf(!dbUp)('roles, removal and families', () => {
   let parentUserId: string;
 
   /** A code asked for and typed back, as the app does. 1234 is the static code. */
-  const verified = async (channel: 'PHONE' | 'EMAIL', destination: string) => {
-    const sent = await api
-      .post(`${BASE}/public/schools/${school.code}/otp/send`)
-      .send({ channel, destination });
-    await api
-      .post(`${BASE}/public/schools/${school.code}/otp/verify`)
-      .send({ challengeId: sent.body.challengeId, code: '1234' });
-    return sent.body.challengeId as string;
-  };
-
-  /** A registration from the app, with all three proofs. */
+  /** A registration from the app. Nothing is proved before it is sent. */
   const register = async (phone: string, email: string) =>
     api.post(`${BASE}/public/schools/${school.code}/registrations`).send({
       studentFirstName: 'Kabir',
@@ -53,11 +43,8 @@ describe.skipIf(!dbUp)('roles, removal and families', () => {
       classLevelId: nurseryId,
       guardianName: 'Anil Rao',
       phone,
-      phoneChallengeId: await verified('PHONE', phone),
       email,
-      emailChallengeId: await verified('EMAIL', email),
       motherPhone: '+919820006060',
-      motherPhoneChallengeId: await verified('PHONE', '+919820006060'),
       address: '4 Hill View, Pune',
       password: 'Family@2026',
       confirmPassword: 'Family@2026',
@@ -479,31 +466,6 @@ describe.skipIf(!dbUp)('roles, removal and families', () => {
         .post(`${BASE}/auth/login`)
         .send({ identifier: 'anil@alpha.test', password: 'Teach2026x' });
       expect([...signedIn.body.user.roles].sort()).toEqual(['PARENT', 'TEACHER']);
-    });
-
-    it('needs the second number proved with its own code', async () => {
-      const phone = '+919820004444';
-      const email = 'four@example.test';
-      const phoneChallengeId = await verified('PHONE', phone);
-      const response = await api.post(`${BASE}/public/schools/${school.code}/registrations`).send({
-        studentFirstName: 'Zoya',
-        studentDateOfBirth: '2022-03-03',
-        classLevelId: nurseryId,
-        guardianName: 'Imran Khan',
-        phone,
-        phoneChallengeId,
-        email,
-        emailChallengeId: await verified('EMAIL', email),
-        motherPhone: '+919820004445',
-        // The father's code again, which proves nothing about this number.
-        motherPhoneChallengeId: phoneChallengeId,
-        address: '9 Lake Road, Pune',
-        password: 'Family@2026',
-        confirmPassword: 'Family@2026',
-        declarationAccepted: true,
-        termsAccepted: true,
-      });
-      expect(response.status).toBe(400);
     });
 
     it('offers the standards the school teaches', async () => {

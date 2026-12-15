@@ -14,42 +14,6 @@ import '../../core/config/branding.dart';
 ///
 /// Nothing here creates an account. The reply says only that the school has the
 /// request; the family cannot sign in until somebody in the office agrees.
-/// One channel's code: asked for, typed back, and spent.
-///
-/// A class rather than two sets of fields on the controller, because the phone
-/// and the email do exactly the same thing and the screen renders them with one
-/// widget. Two copies would be two places to fix the next thing found wrong.
-class OtpState {
-  /// The challenge a code belongs to. Null until one has been asked for.
-  final challengeId = RxnString();
-
-  /// What it was sent to, so changing the field clears the proof.
-  final destination = RxnString();
-
-  /// False while no message is really being sent and a fixed code stands in.
-  /// The screen says so rather than leaving a family waiting for a text.
-  final delivered = true.obs;
-
-  /// How many digits the code has, so the screen draws one box per digit.
-  /// Six from a real provider; the fixed code's own length until then.
-  final codeLength = 6.obs;
-
-  /// When the last code went out, for the "send again in 0:30" countdown.
-  final sentAt = Rxn<DateTime>();
-
-  final isSending = false.obs;
-  final isVerifying = false.obs;
-  final isVerified = false.obs;
-  final error = RxnString();
-
-  void forget() {
-    challengeId.value = null;
-    destination.value = null;
-    isVerified.value = false;
-    error.value = null;
-  }
-}
-
 class RegistrationController extends GetxController {
   /// The school being registered with: the School ID typed on the sign-in
   /// screen, which [AuthController.startRegistration] has already checked
@@ -91,149 +55,6 @@ class RegistrationController extends GetxController {
   }
 
   /* ---- Proving the numbers and the address ------------------------------ */
-
-  /// One of these per thing proved: the father's mobile (`PHONE`), the second
-  /// mobile — the mother's or a guardian's (`SECOND`) — and the email
-  /// (`EMAIL`). They behave identically, which is why the screen can use one
-  /// widget for all three.
-  final phoneOtp = OtpState();
-  final secondOtp = OtpState();
-  final emailOtp = OtpState();
-
-  OtpState otpFor(String key) => switch (key) {
-    'EMAIL' => emailOtp,
-    'SECOND' => secondOtp,
-    _ => phoneOtp,
-  };
-
-  /// Both mobiles are phones as far as the school's server is concerned.
-  static String _channelOf(String key) => key == 'EMAIL' ? 'EMAIL' : 'PHONE';
-
-  /// Ask for a code. Any earlier one for the same destination stops counting.
-  Future<void> sendOtp(String key, String destination) async {
-    final state = otpFor(key);
-    state.isSending.value = true;
-    state.error.value = null;
-    state.isVerified.value = false;
-
-    try {
-      final data = await api.post<Map<String, dynamic>>(
-        '/public/schools/$_school/otp/send',
-        body: {'channel': _channelOf(key), 'destination': destination.trim()},
-      );
-
-      state.challengeId.value = data['challengeId']?.toString();
-      state.destination.value = destination.trim();
-      state.delivered.value = data['delivered'] == true;
-      // An API from before the field existed: its fixed code was 4 digits.
-      state.codeLength.value =
-          (data['codeLength'] as num?)?.toInt() ??
-          (state.delivered.value ? 6 : 4);
-      state.sentAt.value = DateTime.now();
-    } on DioException catch (e) {
-      state.error.value = messageFor(e);
-    } finally {
-      state.isSending.value = false;
-    }
-  }
-
-  /// Type it back. The API says the same thing however it is wrong.
-  Future<void> verifyOtp(String key, String code) async {
-    final state = otpFor(key);
-    final challengeId = state.challengeId.value;
-    if (challengeId == null) return;
-
-    state.isVerifying.value = true;
-    state.error.value = null;
-
-    try {
-      await api.post<Map<String, dynamic>>(
-        '/public/schools/$_school/otp/verify',
-        body: {'challengeId': challengeId, 'code': code.trim()},
-      );
-      state.isVerified.value = true;
-    } on DioException catch (e) {
-      state.error.value = messageFor(e);
-    } finally {
-      state.isVerifying.value = false;
-    }
-  }
-
-  /// Typing a different number or address throws away the proof for the old one.
-  void forgetProof(String key) => otpFor(key).forget();
-
-  /// All three codes at once, because Continue sends them together.
-  ///
-  /// Either failing stops the family moving on — carrying them to a screen
-  /// asking for a code that was never sent is worse than keeping them here
-  /// with the reason.
-  ///
-  /// The reason is put in the banner at the top of the form, not only on the
-  /// field. The two code boxes live on the NEXT step, so a failure reported
-  /// only there is reported nowhere: pressing Continue did nothing at all, and
-  /// looked like a dead button.
-  Future<bool> sendAllCodes({
-    required String phone,
-    required String secondPhone,
-    required String email,
-  }) async {
-    errorMessage.value = null;
-
-    await sendOtp('PHONE', phone);
-    if (phoneOtp.error.value != null) {
-      errorMessage.value = phoneOtp.error.value;
-      return false;
-    }
-
-    await sendOtp('SECOND', secondPhone);
-    if (secondOtp.error.value != null) {
-      errorMessage.value = secondOtp.error.value;
-      return false;
-    }
-
-    await sendOtp('EMAIL', email);
-    if (emailOtp.error.value != null) {
-      errorMessage.value = emailOtp.error.value;
-      return false;
-    }
-
-    return true;
-  }
-
-  /// And checks them together. Each says for itself what is wrong with it.
-  Future<bool> verifyAllCodes({
-    required String phoneCode,
-    required String secondCode,
-    required String emailCode,
-  }) async {
-    if (!phoneOtp.isVerified.value) {
-      if (phoneCode.trim().isEmpty) {
-        phoneOtp.error.value = 'Enter the code sent to the father’s mobile.';
-      } else {
-        await verifyOtp('PHONE', phoneCode);
-      }
-    }
-
-    if (!secondOtp.isVerified.value) {
-      if (secondCode.trim().isEmpty) {
-        secondOtp.error.value = 'Enter the code sent to the second mobile.';
-      } else {
-        await verifyOtp('SECOND', secondCode);
-      }
-    }
-
-    if (!emailOtp.isVerified.value) {
-      if (emailCode.trim().isEmpty) {
-        emailOtp.error.value = 'Enter the code sent to your email.';
-      } else {
-        await verifyOtp('EMAIL', emailCode);
-      }
-    }
-
-    return phoneOtp.isVerified.value &&
-        secondOtp.isVerified.value &&
-        emailOtp.isVerified.value;
-  }
 
   Future<void> submit({
     required String studentFirstName,
@@ -287,15 +108,12 @@ class RegistrationController extends GetxController {
           'relation': 'FATHER',
           'phone': phone.trim(),
           'classLevelId': classLevelId,
-          'phoneChallengeId': phoneOtp.challengeId.value,
-          'emailChallengeId': emailOtp.challengeId.value,
-          // The second number — the mother's, or a guardian's when hers is
-          // not available — proved with its own code.
+          // The second number: the mother's, or a guardian's when hers is
+          // not available.
           'secondContactRelation': guardianInsteadOfMother
               ? 'GUARDIAN'
               : 'MOTHER',
           'motherPhone': motherPhone.trim(),
-          'motherPhoneChallengeId': secondOtp.challengeId.value,
           if (given(motherEmail) != null) 'motherEmail': given(motherEmail),
           'email': email.trim(),
           'password': password,
@@ -337,11 +155,8 @@ class RegistrationController extends GetxController {
     'studentFirstName': 'your child’s name',
     'classLevelId': 'your child’s class',
     'motherPhone': 'the second mobile number',
-    'motherPhoneChallengeId': 'the code sent to the second mobile',
     'motherEmail': 'the second email address',
     'secondContactRelation': 'whose the second number is',
-    'phoneChallengeId': 'the code sent to your mobile',
-    'emailChallengeId': 'the code sent to your email',
     'studentMiddleName': 'the father’s name',
     'studentLastName': 'your child’s surname',
     'studentDateOfBirth': 'your child’s date of birth',

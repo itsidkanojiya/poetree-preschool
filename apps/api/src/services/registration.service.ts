@@ -17,7 +17,6 @@ import { ApiError } from '../lib/apiError.js';
 import { hashPassword } from '../lib/password.js';
 import { isSchoolUsable } from './schoolAccess.service.js';
 import { writeAuditLog } from './audit.service.js';
-import { consumeVerifiedChallenges } from './otp.service.js';
 import { issueAdmissionNo } from './sequence.service.js';
 import { admissionNoMode, assertStudentSeatAvailable } from './student.service.js';
 import { grantParentRole } from './parent.service.js';
@@ -262,19 +261,6 @@ export async function submitRegistration(
             'Try signing in, or ask the office to reset your password.',
     );
   }
-
-  // All three answered before any of this was typed. Spent here, so one code
-  // cannot open two accounts, and each checked against what is ON the form — a
-  // family that proves one number and types another would leave the school
-  // ringing a phone nobody had answered for.
-  await consumeVerifiedChallenges(school.id, {
-    phoneChallengeId: input.phoneChallengeId,
-    phone: input.phone,
-    emailChallengeId: input.emailChallengeId,
-    email: input.email,
-    secondPhoneChallengeId: input.motherPhoneChallengeId,
-    secondPhone: input.motherPhone,
-  });
 
   const waiting = await prismaUnscoped.parentRegistration.findFirst({
     where: { schoolId: school.id, phone: input.phone, status: 'PENDING' },

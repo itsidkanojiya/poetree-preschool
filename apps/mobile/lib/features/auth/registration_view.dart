@@ -125,13 +125,10 @@ class _RegistrationFormState extends State<_RegistrationForm> {
   final _bloodGroup = TextEditingController();
 
   final _fatherPhone = TextEditingController();
-  final _phoneCode = TextEditingController();
   final _motherName = TextEditingController();
   final _motherPhone = TextEditingController();
-  final _secondCode = TextEditingController();
   final _motherEmail = TextEditingController();
   final _email = TextEditingController();
-  final _emailCode = TextEditingController();
   final _address = TextEditingController();
 
   /// The child's standard, from the school's list.
@@ -143,12 +140,11 @@ class _RegistrationFormState extends State<_RegistrationForm> {
   final _password = TextEditingController();
   final _confirm = TextEditingController();
 
-  static const _steps = ['Child', 'Parents', 'Confirm', 'Password'];
+  static const _steps = ['Child', 'Parents', 'Password'];
 
   static const _titles = [
     'About your child',
     'About the parents',
-    'Confirm it’s you',
     'Choose a password',
   ];
 
@@ -159,36 +155,6 @@ class _RegistrationFormState extends State<_RegistrationForm> {
   bool _accepted = false;
 
   @override
-  void initState() {
-    super.initState();
-    // Editing either one throws away its proof, so an account cannot be opened
-    // on a number or an address nobody answered.
-    final registration = Get.find<RegistrationController>();
-
-    _fatherPhone.addListener(() {
-      if (registration.phoneOtp.isVerified.value &&
-          _fatherPhone.text.trim() != registration.phoneOtp.destination.value) {
-        registration.forgetProof('PHONE');
-      }
-    });
-
-    _motherPhone.addListener(() {
-      if (registration.secondOtp.isVerified.value &&
-          _motherPhone.text.trim() !=
-              registration.secondOtp.destination.value) {
-        registration.forgetProof('SECOND');
-      }
-    });
-
-    _email.addListener(() {
-      if (registration.emailOtp.isVerified.value &&
-          _email.text.trim() != registration.emailOtp.destination.value) {
-        registration.forgetProof('EMAIL');
-      }
-    });
-  }
-
-  @override
   void dispose() {
     for (final controller in [
       _studentFirstName,
@@ -196,13 +162,10 @@ class _RegistrationFormState extends State<_RegistrationForm> {
       _studentLastName,
       _bloodGroup,
       _fatherPhone,
-      _phoneCode,
       _motherName,
       _motherPhone,
-      _secondCode,
       _motherEmail,
       _email,
-      _emailCode,
       _address,
       _password,
       _confirm,
@@ -263,9 +226,8 @@ class _RegistrationFormState extends State<_RegistrationForm> {
     });
   }
 
-  Future<void> _next() async {
+  void _next() {
     FocusScope.of(context).unfocus();
-    final registration = Get.find<RegistrationController>();
 
     if (_step == 0) {
       setState(() {
@@ -277,36 +239,8 @@ class _RegistrationFormState extends State<_RegistrationForm> {
       if (_dateOfBirth == null) return;
     }
 
-    // Leaving the parents step is what sends the codes. There is no button for
-    // it: a family who has just typed their number and their address is about
-    // to press Continue anyway, and a second button beside each field was two
-    // more things to notice and one more way to reach the next screen with
-    // nothing sent.
-    if (_step == 1) {
-      if (!(_parentsKey.currentState?.validate() ?? false)) return;
-
-      final sent = await registration.sendAllCodes(
-        phone: _fatherPhone.text,
-        secondPhone: _motherPhone.text,
-        email: _email.text,
-      );
-      if (!sent) return;
-      // Codes from an earlier visit to this step belong to challenges that
-      // no longer count.
-      _phoneCode.clear();
-      _secondCode.clear();
-      _emailCode.clear();
-    }
-
-    // And leaving the confirm step is what checks them — any the boxes have
-    // not already checked by themselves.
-    if (_step == 2) {
-      final confirmed = await registration.verifyAllCodes(
-        phoneCode: _phoneCode.text,
-        secondCode: _secondCode.text,
-        emailCode: _emailCode.text,
-      );
-      if (!confirmed) return;
+    if (_step == 1 && !(_parentsKey.currentState?.validate() ?? false)) {
+      return;
     }
 
     if (!mounted) return;
@@ -425,8 +359,7 @@ class _RegistrationFormState extends State<_RegistrationForm> {
 
                 if (_step == 0) _childStep(),
                 if (_step == 1) _parentsStep(),
-                if (_step == 2) _confirmStep(controller, theme),
-                if (_step == 3) _passwordStep(theme),
+                if (_step == 2) _passwordStep(theme),
               ],
             ),
           ),
@@ -661,58 +594,6 @@ class _RegistrationFormState extends State<_RegistrationForm> {
           ),
         ],
       ),
-    );
-  }
-
-  /// Where the two codes are typed. Reached by Continue, which sent them.
-  Widget _confirmStep(RegistrationController controller, ThemeData theme) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const _Intro(
-          icon: Icons.verified_user_rounded,
-          text:
-              'We have sent a code to each of these. Type them in — each one '
-              'checks itself as soon as it is complete.',
-        ),
-        const SizedBox(height: 16),
-        _CodeCard(
-          channel: 'PHONE',
-          code: _phoneCode,
-          icon: Icons.sms_rounded,
-          title: 'Father’s mobile',
-          destination: _fatherPhone.text.trim(),
-          autofocus: true,
-          onResend: () {
-            _phoneCode.clear();
-            return controller.sendOtp('PHONE', _fatherPhone.text);
-          },
-        ),
-        const SizedBox(height: 14),
-        _CodeCard(
-          channel: 'SECOND',
-          code: _secondCode,
-          icon: Icons.sms_rounded,
-          title: _guardianInstead ? 'Guardian’s mobile' : 'Mother’s mobile',
-          destination: _motherPhone.text.trim(),
-          onResend: () {
-            _secondCode.clear();
-            return controller.sendOtp('SECOND', _motherPhone.text);
-          },
-        ),
-        const SizedBox(height: 14),
-        _CodeCard(
-          channel: 'EMAIL',
-          code: _emailCode,
-          icon: Icons.mail_rounded,
-          title: 'Email address',
-          destination: _email.text.trim(),
-          onResend: () {
-            _emailCode.clear();
-            return controller.sendOtp('EMAIL', _email.text);
-          },
-        ),
-      ],
     );
   }
 
@@ -961,216 +842,6 @@ class _Tick extends StatelessWidget {
 ///
 /// The same widget for the number and the address — they ask the same question,
 /// and two copies would be two places to fix whatever is found wrong with it.
-class _CodeCard extends StatefulWidget {
-  const _CodeCard({
-    required this.channel,
-    required this.code,
-    required this.icon,
-    required this.title,
-    required this.destination,
-    required this.onResend,
-    this.autofocus = false,
-  });
-
-  final String channel;
-  final TextEditingController code;
-  final IconData icon;
-  final String title;
-  final String destination;
-  final Future<void> Function() onResend;
-  final bool autofocus;
-
-  @override
-  State<_CodeCard> createState() => _CodeCardState();
-}
-
-class _CodeCardState extends State<_CodeCard> {
-  /// How long before another code can be asked for. Long enough that a slow
-  /// SMS arrives before a second one is sent and the first stops counting.
-  static const _cooldown = 30;
-
-  Timer? _tick;
-
-  @override
-  void initState() {
-    super.initState();
-    // Redraws once a second so the countdown moves.
-    _tick = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() {});
-    });
-  }
-
-  @override
-  void dispose() {
-    _tick?.cancel();
-    super.dispose();
-  }
-
-  int _secondsLeft(DateTime? sentAt) {
-    if (sentAt == null) return 0;
-    final gone = DateTime.now().difference(sentAt).inSeconds;
-    return (_cooldown - gone).clamp(0, _cooldown);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final controller = Get.find<RegistrationController>();
-    final state = controller.otpFor(widget.channel);
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-
-    return Obx(() {
-      final verified = state.isVerified.value;
-      final verifying = state.isVerifying.value;
-      final sending = state.isSending.value;
-      final error = state.error.value;
-      final length = state.codeLength.value;
-      final wait = _secondsLeft(state.sentAt.value);
-
-      return AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
-        decoration: BoxDecoration(
-          color: colors.surface,
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(
-            color: verified
-                ? KidPalette.mint.withValues(alpha: 0.7)
-                : colors.outlineVariant,
-            width: verified ? 1.6 : 1,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: KidPalette.violet.withValues(alpha: 0.06),
-              blurRadius: 14,
-              offset: const Offset(0, 6),
-            ),
-          ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(
-                    color: (verified ? KidPalette.mint : KidPalette.violet)
-                        .withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Icon(
-                    verified ? Icons.check_circle_rounded : widget.icon,
-                    color: verified ? KidPalette.mint : KidPalette.violet,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        verified ? '${widget.title} confirmed' : widget.title,
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          color: verified
-                              ? const Color(0xFF14876B)
-                              : colors.onSurfaceVariant,
-                        ),
-                      ),
-                      Text(
-                        widget.destination,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                if (verifying)
-                  const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            OtpInput(
-              controller: widget.code,
-              length: length,
-              enabled: !verified && !verifying,
-              verified: verified,
-              hasError: error != null,
-              autofocus: widget.autofocus && !verified,
-              // A fresh digit clears the last complaint about the old ones.
-              onChanged: (_) {
-                if (state.error.value != null) state.error.value = null;
-              },
-              onCompleted: (code) =>
-                  unawaited(controller.verifyOtp(widget.channel, code)),
-            ),
-            const SizedBox(height: 10),
-
-            if (error != null)
-              Text(
-                error,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodySmall?.copyWith(color: colors.error),
-              )
-            // Said out loud while no message is really being sent, rather
-            // than leaving a family waiting for one that is not coming.
-            else if (!verified && !state.delivered.value)
-              Text(
-                widget.channel == 'EMAIL'
-                    ? 'Emails are not switched on yet — enter 1234.'
-                    : 'Text messages are not switched on yet — enter 1234.',
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: colors.onSurfaceVariant,
-                ),
-              ),
-
-            if (!verified)
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    'Didn’t get it?',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: colors.onSurfaceVariant,
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: sending || wait > 0
-                        ? null
-                        : () => unawaited(widget.onResend()),
-                    style: TextButton.styleFrom(
-                      foregroundColor: KidPalette.violet,
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                    ),
-                    child: Text(
-                      sending
-                          ? 'Sending…'
-                          : wait > 0
-                          ? 'Send again in 0:${wait.toString().padLeft(2, '0')}'
-                          : 'Send again',
-                    ),
-                  ),
-                ],
-              )
-            else
-              const SizedBox(height: 6),
-          ],
-        ),
-      );
-    });
-  }
-}
-
-/// Back and forward, pinned to the bottom so they are always in reach.
 class _Actions extends StatelessWidget {
   const _Actions({
     required this.step,
@@ -1226,21 +897,12 @@ class _Actions extends StatelessWidget {
           Expanded(
             flex: 2,
             child: Obx(() {
-              // Sending the codes and checking them both happen behind this
-              // button now, so it is the thing that has to look busy.
-              final working =
-                  controller.isBusy.value ||
-                  controller.phoneOtp.isSending.value ||
-                  controller.emailOtp.isSending.value ||
-                  controller.phoneOtp.isVerifying.value ||
-                  controller.emailOtp.isVerifying.value;
-
               return GradientButton(
                 label: step == lastStep ? 'Send to the school' : 'Continue',
                 icon: step == lastStep
                     ? Icons.send_rounded
                     : Icons.arrow_forward_rounded,
-                busy: working,
+                busy: controller.isBusy.value,
                 onPressed: step == lastStep ? () => onSubmit() : onNext,
               );
             }),

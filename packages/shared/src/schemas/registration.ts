@@ -63,20 +63,17 @@ export const submitRegistrationSchema = z
      */
     guardianName: nameSchema,
     relation: z.enum(GUARDIAN_RELATIONS).default('FATHER'),
-    /** The father's mobile. This is the sign-in, and the number the code went to. */
-    phone: phoneSchema,
     /**
-     * Proof that the number above answered.
+     * The father's mobile. This is the sign-in.
      *
-     * The challenge is raised and confirmed before this form is sent, so a
-     * family finds out about a typo on the screen where they typed it rather
-     * than a week later when nothing arrives.
+     * Not proved: the form asks for no code. Nothing here is checked against
+     * the real phone or address, so the office approving the request is the
+     * only thing standing between a typo — or somebody else's number — and an
+     * account. It reads what the family typed, and rings them.
      */
-    phoneChallengeId: idSchema,
-    /** Required now: a school with no email for a family has no second way to reach them. */
+    phone: phoneSchema,
+    /** Required: a school with no email for a family has no second way to reach them. */
     email: emailSchema,
-    /** And proof of that too — the same code, sent to the address instead. */
-    emailChallengeId: idSchema,
     password: passwordSchema,
     confirmPassword: z.string(),
     /** Where the family lives. Required: the school needs it on the child's file. */
@@ -98,8 +95,6 @@ export const submitRegistrationSchema = z
     motherName: z.string().trim().max(120).optional(),
     /** The second number, asked for because the first one is not always answered. */
     motherPhone: phoneSchema,
-    /** Proof that the second number answered too, as for the first. */
-    motherPhoneChallengeId: idSchema,
     /** The mother's — or the guardian's — email. Optional. */
     motherEmail: emailSchema.optional(),
     bloodGroup: z.string().trim().max(8).optional(),

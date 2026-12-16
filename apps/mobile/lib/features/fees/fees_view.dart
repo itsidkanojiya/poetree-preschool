@@ -7,6 +7,7 @@ import 'package:get/get.dart';
 import '../../core/api/api_service.dart';
 import '../../core/widgets/async_view.dart';
 import '../../core/widgets/squish.dart';
+import '../results/pdf_view.dart';
 import 'fee_details_view.dart';
 import 'fee_models.dart';
 import 'fee_plan_view.dart';
@@ -261,6 +262,11 @@ class _Body extends StatelessWidget {
             onPay: () => unawaited(controller.openPay()),
           ),
         ],
+        const SizedBox(height: 14),
+        _FullInvoiceCard(
+          studentId: controller.studentId,
+          childName: controller.childName,
+        ),
         const SizedBox(height: 22),
         Row(
           children: [
@@ -960,6 +966,69 @@ class _Coin extends StatelessWidget {
           color: Colors.white,
           fontWeight: FontWeight.w800,
           fontSize: 15,
+        ),
+      ),
+    );
+  }
+}
+
+/// Every bill of the year and what has been paid against them, as one
+/// document.
+///
+/// Each installment can be downloaded on its own from its own page — that one
+/// is the invoice for that installment, with its own number. This is all of
+/// them together, which is what a family is usually asked for.
+class _FullInvoiceCard extends StatelessWidget {
+  const _FullInvoiceCard({required this.studentId, required this.childName});
+
+  final String studentId;
+  final String childName;
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = FeeTone.of(context);
+
+    return Semantics(
+      button: true,
+      label: 'Download the full invoice as PDF',
+      child: Squish(
+        onTap: () => Get.to<void>(
+          () => SchoolPdfView(
+            title: 'Full Invoice',
+            path: '/fees/students/$studentId/fee-card',
+            fileName: 'full-invoice-$studentId.pdf',
+          ),
+        ),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          decoration: BoxDecoration(
+            color: tone.tint(FeeInk.sky, const Color(0xFFF4F7FF)),
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.description_rounded, color: FeeInk.sky),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Full invoice',
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      'Every bill for $childName, with what has been paid',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Icons.download_rounded, color: FeeInk.sky),
+            ],
+          ),
         ),
       ),
     );

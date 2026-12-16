@@ -228,8 +228,10 @@ export async function feeCard(studentId: string): Promise<{
   ]);
 
   const school = await schoolLetterhead();
-  const doc = createDocument(`Fee card — ${student.admissionNo}`);
-  letterhead(doc, school, 'Fee Card');
+  const doc = createDocument(`Full Invoice — ${student.admissionNo}`);
+  // "Full" because each installment is an invoice in its own right, with its
+  // own number. This is all of them, with what has been paid against them.
+  letterhead(doc, school, 'Full Invoice');
 
   const left = doc.page.margins.left;
   const half = (doc.page.width - left - doc.page.margins.right) / 2;
@@ -316,6 +318,6 @@ export async function feeCard(studentId: string): Promise<{
 
   return {
     buffer: await toBuffer(doc),
-    filename: `fee-card-${student.admissionNo}.pdf`,
+    filename: `full-invoice-${student.admissionNo}.pdf`,
   };
 }

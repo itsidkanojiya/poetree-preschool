@@ -105,7 +105,7 @@ export default async function FeesPage() {
                   'Admission no.',
                   { label: 'Outstanding', numeric: true },
                   { label: 'Overdue invoices', numeric: true },
-                  { label: 'Fee card', hidden: true },
+                  { label: 'Full invoice', hidden: true },
                 ]}
               />
               <tbody>
@@ -138,7 +138,7 @@ export default async function FeesPage() {
                         rel="noreferrer"
                         className="text-sm font-medium text-navy-900 hover:text-navy-700"
                       >
-                        Fee card
+                        Full invoice
                       </a>
                     </TCell>
                   </TRow>

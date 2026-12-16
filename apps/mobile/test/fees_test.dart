@@ -319,6 +319,21 @@ void main() {
       expect(find.text('Choose an installment plan'), findsOneWidget);
     });
 
+    testWidgets('offers the whole year as one invoice to download', (
+      tester,
+    ) async {
+      await _phone(tester, const Size(400, 1600));
+      await open(tester);
+
+      // Named "full" because each installment is an invoice of its own, with
+      // its own number, downloadable from its own page.
+      expect(find.text('Full invoice'), findsOneWidget);
+      expect(
+        find.text('Every bill for Aarav, with what has been paid'),
+        findsOneWidget,
+      );
+    });
+
     testWidgets(
       'has no Pay button when the school takes no payments in the app',
       (tester) async {

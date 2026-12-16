@@ -128,37 +128,3 @@ export async function deleteFeeHeadAction(
   revalidatePath('/school/fees/structure');
   return { done: true };
 }
-
-/**
- * Moves one fee head earlier or later.
- *
- * The whole order goes to the API, not "move this one": the page already knows
- * it, and sending it whole means two people reordering at once cannot
- * interleave into an order neither of them chose.
- */
-export async function moveFeeHeadAction(
-  headIds: string[],
-  headId: string,
-  direction: 'earlier' | 'later',
-): Promise<{ error?: string }> {
-  if (!headIds.every((id) => ID.test(id))) return { error: 'Not a fee head.' };
-
-  const from = headIds.indexOf(headId);
-  const to = direction === 'earlier' ? from - 1 : from + 1;
-  if (from < 0 || to < 0 || to >= headIds.length) return {};
-
-  const ids = [...headIds];
-  [ids[from], ids[to]] = [ids[to]!, ids[from]!];
-
-  try {
-    await apiFetch('/fees/heads/order', {
-      method: 'PUT',
-      redirectOnAuthFailure: false,
-      body: { ids },
-    });
-  } catch (error) {
-    return { error: errorMessage(error, 'Could not change the order.') };
-  }
-  revalidatePath('/school/fees/structure');
-  return {};
-}

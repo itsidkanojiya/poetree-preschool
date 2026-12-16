@@ -6,7 +6,7 @@ import { formatPrice } from '@/lib/format';
 import { Card, EmptyState, Notice, PageHeader } from '@/components/ui/layout';
 import { IconArrowLeft } from '@/components/icons';
 import { DeleteButton } from '@/components/ui/delete-button';
-import { AddHeadForm, HeadOrderArrows, StructureForm, type SavedItem } from './forms';
+import { AddHeadForm, StructureForm, type SavedItem } from './forms';
 import { deleteFeeHeadAction } from './actions';
 import { FREQUENCIES, type FrequencyValue } from './frequencies';
 
@@ -104,41 +104,30 @@ export default async function FeeStructurePage({
               description="The kinds of fee the school charges. Each standard sets its own amount for each."
             >
               {activeHeads.length > 0 && (
-                <>
-                  <p className="mb-2 text-xs text-slate-500">
-                    In this order, and paid off in it too — a part payment settles the first fee
-                    before the next.
-                  </p>
-                  <ul className="mb-4 flex flex-wrap gap-2">
-                    {activeHeads.map((head) => (
-                      <li
-                        key={head.id}
-                        data-fee-head
-                        className="inline-flex items-center gap-1 rounded-lg bg-slate-100 py-1 pl-1 pr-1 text-sm text-navy-950"
-                      >
-                        <HeadOrderArrows
-                          headIds={activeHeads.map((h) => h.id)}
-                          headId={head.id}
-                          name={head.name}
-                        />
-                        {head.name}
-                        <DeleteButton
-                          action={deleteFeeHeadAction.bind(null, head.id)}
-                          label="✕"
-                          title={`Remove ${head.name}?`}
-                          body={
-                            <p>
-                              {head.name} is taken off every standard. A fee already billed to
-                              families cannot be removed.
-                            </p>
-                          }
-                          confirmLabel="Remove for good"
-                          className="flex h-7 w-7 items-center justify-center rounded-md text-xs text-slate-500 transition-colors hover:bg-rose-50 hover:text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-600"
-                        />
-                      </li>
-                    ))}
-                  </ul>
-                </>
+                <ul className="mb-4 flex flex-wrap gap-2">
+                  {activeHeads.map((head) => (
+                    <li
+                      key={head.id}
+                      data-fee-head
+                      className="inline-flex items-center gap-1 rounded-lg bg-slate-100 py-1 pl-2.5 pr-1 text-sm text-navy-950"
+                    >
+                      {head.name}
+                      <DeleteButton
+                        action={deleteFeeHeadAction.bind(null, head.id)}
+                        label="✕"
+                        title={`Remove ${head.name}?`}
+                        body={
+                          <p>
+                            {head.name} is taken off every standard. A fee already billed to
+                            families cannot be removed.
+                          </p>
+                        }
+                        confirmLabel="Remove for good"
+                        className="flex h-7 w-7 items-center justify-center rounded-md text-xs text-slate-500 transition-colors hover:bg-rose-50 hover:text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-600"
+                      />
+                    </li>
+                  ))}
+                </ul>
               )}
               <AddHeadForm />
             </Card>

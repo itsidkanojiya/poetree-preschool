@@ -55,18 +55,11 @@ const feeHeadSchema = z.object({
   name: z.string().trim().min(2).max(80),
 });
 
-/**
- * In the order the office put them, which is also the order a payment pays
- * them off. Name breaks a tie, so heads added before the order existed — all
- * sitting at 0 — still come out somewhere sensible rather than at random.
- */
-const headOrder = [{ sortOrder: 'asc' as const }, { name: 'asc' as const }];
-
 feeRouter.get(
   '/heads',
   requirePermission('fee:read'),
   asyncHandler(async (_req, res) => {
-    res.json(await prisma.feeHead.findMany({ orderBy: headOrder }));
+    res.json(await prisma.feeHead.findMany({ orderBy: { name: 'asc' } }));
   }),
 );
 
@@ -78,56 +71,7 @@ feeRouter.post(
     const input = body<z.infer<typeof feeHeadSchema>>(req);
     res
       .status(201)
-      .json(
-        await prisma.feeHead.create({
-          data: {
-            schoolId: requireSchoolId(),
-            ...input,
-            // Last, where a new fee belongs until somebody moves it. Taking the
-            // largest rather than counting rows keeps it last even after a head
-            // in the middle has been removed.
-            sortOrder: ((await prisma.feeHead.aggregate({ _max: { sortOrder: true } }))._max
-              .sortOrder ?? 0) + 1,
-          },
-        }),
-      );
-  }),
-);
-
-/**
- * The order the office has put the fee heads in.
- *
- * Takes every head's id, in the order wanted, rather than "move this one up":
- * the screen already knows the whole order, and sending it whole means two
- * people reordering at once cannot interleave into something neither chose.
- */
-feeRouter.put(
-  '/heads/order',
-  requirePermission('fee:manage_structure'),
-  validate({ body: z.object({ ids: z.array(idSchema).min(1).max(100) }) }),
-  asyncHandler(async (req, res) => {
-    const { ids } = body<{ ids: string[] }>(req);
-
-    const heads = await prisma.feeHead.findMany({ select: { id: true } });
-    const known = new Set(heads.map((h) => h.id));
-    if (ids.length !== known.size || ids.some((id) => !known.has(id))) {
-      throw ApiError.badRequest('That is not this school’s list of fee heads');
-    }
-
-    await prisma.$transaction(
-      ids.map((id, index) =>
-        prisma.feeHead.update({ where: { id }, data: { sortOrder: index + 1 } }),
-      ),
-    );
-    await writeAuditLog({
-      action: 'FEE_HEAD_REORDERED',
-      entity: 'FeeHead',
-      schoolId: requireSchoolId(),
-      actorUserId: req.auth!.userId,
-      metadata: { order: ids },
-    });
-
-    res.json(await prisma.feeHead.findMany({ orderBy: headOrder }));
+      .json(await prisma.feeHead.create({ data: { schoolId: requireSchoolId(), ...input } }));
   }),
 );
 

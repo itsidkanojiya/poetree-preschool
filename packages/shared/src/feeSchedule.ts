@@ -258,3 +258,52 @@ function scheduleSpread(
     };
   });
 }
+
+/* -------------------------------------------------------------------------- */
+/* Which fee a payment pays off first                                         */
+/* -------------------------------------------------------------------------- */
+
+/** One line of an invoice, as far as settling it goes. */
+export interface SettleableLine {
+  feeHeadId: string;
+  amountInPaise: number;
+  discountInPaise: number;
+}
+
+export interface SettledHead {
+  feeHeadId: string;
+  /** What this head was actually billed, after its own discount. */
+  netInPaise: number;
+  /** How much of that the money received has covered. */
+  paidInPaise: number;
+}
+
+/**
+ * Spreads what has been paid across an invoice's lines, in the order given.
+ *
+ * A family rarely pays a whole invoice at once, and the school wants to know
+ * what the money that did arrive has covered — the bus before the tuition,
+ * when that is the order the office put the fee heads in. Pass the lines in
+ * fee-head order and the payment waterfalls down them.
+ *
+ * Worked out from the invoice's paid total rather than stored against each
+ * line, for three reasons: it can never disagree with the invoice; a refund is
+ * a negative payment, so lowering the total simply unsettles the last head
+ * again with no extra bookkeeping; and no history has to be backfilled for it
+ * to start being true.
+ *
+ * It describes what the money has covered. It does not change what is owed —
+ * the invoice's total is the same whichever order the heads are in.
+ */
+export function settleByHead(lines: SettleableLine[], paidInPaise: number): SettledHead[] {
+  // An overpayment the office has not refunded yet would otherwise show a head
+  // as paid more than it was for.
+  let remaining = Math.max(0, paidInPaise);
+
+  return lines.map((line) => {
+    const netInPaise = Math.max(0, line.amountInPaise - line.discountInPaise);
+    const paid = Math.min(remaining, netInPaise);
+    remaining -= paid;
+    return { feeHeadId: line.feeHeadId, netInPaise, paidInPaise: paid };
+  });
+}

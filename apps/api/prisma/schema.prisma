@@ -1848,6 +1848,11 @@ model FeeHead {
   name     String  @db.VarChar(80)
   isActive Boolean @default(true)
 
+  /// The order the office put these in, and the order a payment pays them off:
+  /// the bus before the tuition, if that is how the school wants part-payments
+  /// to land. Ties break on name, so a new head is never placed at random.
+  sortOrder Int @default(0)
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

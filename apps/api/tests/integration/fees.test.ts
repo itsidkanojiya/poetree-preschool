@@ -56,9 +56,7 @@ describe.skipIf(!dbUp)('fees', () => {
         academicYearId: schoolA.academicYearId,
         classLevelId: nursery.id,
         name: 'Nursery 2026-27',
-        items: [
-          { feeHeadId, amountInPaise: 500_000, frequency: 'ANNUAL', dueDayOfMonth: 10 },
-        ],
+        items: [{ feeHeadId, amountInPaise: 500_000, frequency: 'ANNUAL', dueDayOfMonth: 10 }],
       })
       .expect(200);
   });
@@ -250,9 +248,7 @@ describe.skipIf(!dbUp)('fees', () => {
         academicYearId: schoolA.academicYearId,
         classLevelId: nursery.id,
         name: 'Nursery 2026-27',
-        items: [
-          { feeHeadId, amountInPaise: 500_000, frequency: 'QUARTERLY', dueDayOfMonth: 10 },
-        ],
+        items: [{ feeHeadId, amountInPaise: 500_000, frequency: 'QUARTERLY', dueDayOfMonth: 10 }],
       })
       .expect(200);
 
@@ -275,16 +271,13 @@ describe.skipIf(!dbUp)('fees', () => {
   });
 
   it('rejects a percentage concession above 100', async () => {
-    const response = await api
-      .post(`${BASE}/fees/concessions`)
-      .set(auth(adminA))
-      .send({
-        studentId: schoolA.studentId,
-        academicYearId: schoolA.academicYearId,
-        kind: 'PERCENT',
-        value: 150,
-        reason: 'Nonsense',
-      });
+    const response = await api.post(`${BASE}/fees/concessions`).set(auth(adminA)).send({
+      studentId: schoolA.studentId,
+      academicYearId: schoolA.academicYearId,
+      kind: 'PERCENT',
+      value: 150,
+      reason: 'Nonsense',
+    });
 
     expect(response.status).toBe(400);
   });
@@ -323,5 +316,49 @@ describe.skipIf(!dbUp)('fees', () => {
       where: { schoolId: schoolB.id, studentId: schoolA.studentId },
     });
     expect(leaked).toBe(0);
+  });
+
+  describe('the order the fee heads are in', () => {
+    it('puts a new head last, not in alphabetical order', async () => {
+      await api
+        .post(`${BASE}/fees/heads`)
+        .set(auth(adminA))
+        .send({ code: 'AAA_BUS', name: 'AAA Bus' });
+
+      const heads = await api.get(`${BASE}/fees/heads`).set(auth(adminA));
+      expect(heads.body.at(-1).name).toBe('AAA Bus');
+    });
+
+    it('lets the office move one earlier, and keeps it there', async () => {
+      const before = await api.get(`${BASE}/fees/heads`).set(auth(adminA));
+      const ids = before.body.map((h: { id: string }) => h.id).reverse();
+
+      const saved = await api.put(`${BASE}/fees/heads/order`).set(auth(adminA)).send({ ids });
+      expect(saved.status).toBe(200);
+      expect(saved.body.map((h: { id: string }) => h.id)).toEqual(ids);
+
+      const again = await api.get(`${BASE}/fees/heads`).set(auth(adminA));
+      expect(again.body.map((h: { id: string }) => h.id)).toEqual(ids);
+    });
+
+    it('refuses an order that is not the whole list', async () => {
+      const heads = await api.get(`${BASE}/fees/heads`).set(auth(adminA));
+      const res = await api
+        .put(`${BASE}/fees/heads/order`)
+        .set(auth(adminA))
+        .send({ ids: [heads.body[0].id] });
+
+      expect(res.status).toBe(400);
+    });
+
+    it('refuses another school’s fee heads', async () => {
+      const mine = await api.get(`${BASE}/fees/heads`).set(auth(adminA));
+      const res = await api
+        .put(`${BASE}/fees/heads/order`)
+        .set(auth(adminB))
+        .send({ ids: mine.body.map((h: { id: string }) => h.id) });
+
+      expect(res.status).toBe(400);
+    });
   });
 });

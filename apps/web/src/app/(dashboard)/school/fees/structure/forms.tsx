@@ -6,7 +6,12 @@ import { FormError, Input, SubmitButton } from '@/components/ui/form';
 import { KeptForm, PendingButton } from '@/components/ui/kept-form';
 import { Toast } from '@/components/ui/toast';
 import { formatPrice } from '@/lib/format';
-import { addFeeHeadAction, saveStructureAction, type StructureState } from './actions';
+import {
+  addFeeHeadAction,
+  moveFeeHeadAction,
+  saveStructureAction,
+  type StructureState,
+} from './actions';
 
 export interface HeadOption {
   id: string;
@@ -354,5 +359,62 @@ export function StructureForm({
         Save {standardName}
       </PendingButton>
     </KeptForm>
+  );
+}
+
+/**
+ * Moves a fee head earlier or later in the row.
+ *
+ * The order is not only how the list looks: a payment pays the heads off in
+ * it, so the bus can be settled before the tuition when a family pays part of
+ * what they owe.
+ */
+export function HeadOrderArrows({
+  headIds,
+  headId,
+  name,
+}: {
+  headIds: string[];
+  headId: string;
+  name: string;
+}) {
+  const [pending, setPending] = useState(false);
+  const at = headIds.indexOf(headId);
+
+  const move = (direction: 'earlier' | 'later') => async () => {
+    setPending(true);
+    try {
+      await moveFeeHeadAction(headIds, headId, direction);
+    } finally {
+      setPending(false);
+    }
+  };
+
+  const button =
+    'flex h-7 w-5 items-center justify-center rounded-md text-xs text-slate-500 transition-colors hover:bg-white hover:text-navy-900 disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-600';
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={move('earlier')}
+        disabled={pending || at <= 0}
+        className={button}
+        title={`Move ${name} earlier`}
+        aria-label={`Move ${name} earlier`}
+      >
+        ‹
+      </button>
+      <button
+        type="button"
+        onClick={move('later')}
+        disabled={pending || at < 0 || at >= headIds.length - 1}
+        className={button}
+        title={`Move ${name} later`}
+        aria-label={`Move ${name} later`}
+      >
+        ›
+      </button>
+    </>
   );
 }

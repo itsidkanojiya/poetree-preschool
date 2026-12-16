@@ -25,11 +25,21 @@ import { registeringSchool } from './registration.service.js';
 
 const summarySelect = {
   id: true,
-  parentName: true,
-  parentPhone: true,
-  parentEmail: true,
-  childName: true,
-  childAgeMonths: true,
+  studentFirstName: true,
+  studentMiddleName: true,
+  studentLastName: true,
+  studentDateOfBirth: true,
+  bloodGroup: true,
+  guardianName: true,
+  relation: true,
+  phone: true,
+  email: true,
+  address: true,
+  fatherName: true,
+  secondContactRelation: true,
+  motherName: true,
+  motherPhone: true,
+  motherEmail: true,
   status: true,
   followUpNotes: true,
   lastContactedAt: true,
@@ -43,12 +53,26 @@ type SummaryRow = Prisma.LeadGetPayload<{ select: typeof summarySelect }>;
 function toSummary(row: SummaryRow): LeadSummary {
   return {
     id: row.id,
-    parentName: row.parentName,
-    parentPhone: row.parentPhone,
-    parentEmail: row.parentEmail,
-    childName: row.childName,
-    classLevel: row.classLevel,
-    childAgeMonths: row.childAgeMonths,
+    student: {
+      firstName: row.studentFirstName,
+      middleName: row.studentMiddleName,
+      lastName: row.studentLastName,
+      dateOfBirth: row.studentDateOfBirth?.toISOString() ?? null,
+      bloodGroup: row.bloodGroup,
+      classLevel: row.classLevel,
+    },
+    guardianName: row.guardianName,
+    relation: row.relation,
+    phone: row.phone,
+    email: row.email,
+    address: row.address,
+    fatherName: row.fatherName,
+    secondContact: {
+      relation: row.secondContactRelation,
+      name: row.motherName,
+      phone: row.motherPhone,
+      email: row.motherEmail,
+    },
     status: row.status,
     followUpNotes: row.followUpNotes,
     lastContactedAt: row.lastContactedAt?.toISOString() ?? null,
@@ -74,16 +98,11 @@ export async function submitLead(
   input: CreateLeadInput,
 ): Promise<{ received: true }> {
   const school = await registeringSchool(schoolCode);
-  const parentPhone = normalisePhone(input.parentPhone);
-
-  const existing = await prismaUnscoped.lead.findFirst({
-    where: { schoolId: school.id, parentPhone },
-    select: { id: true },
-  });
-  if (existing) return { received: true };
+  const phone = normalisePhone(input.phone);
 
   // A standard the publisher has retired, or one invented by hand, is dropped
-  // rather than refused: the number is the part worth keeping.
+  // rather than refused: the rest of the form is worth more than the box the
+  // family may have guessed at.
   const classLevelId = input.classLevelId
     ? ((
         await prismaUnscoped.classLevel.findFirst({
@@ -93,25 +112,50 @@ export async function submitLead(
       )?.id ?? null)
     : null;
 
-  const created = await prismaUnscoped.lead.create({
-    data: {
-      schoolId: school.id,
-      parentName: input.parentName,
-      parentPhone,
-      parentEmail: input.parentEmail ?? null,
-      childName: input.childName ?? null,
-      classLevelId,
-      childAgeMonths: input.childAgeMonths ?? null,
-    },
+  const details = {
+    studentFirstName: input.studentFirstName,
+    studentMiddleName: input.studentMiddleName ?? null,
+    studentLastName: input.studentLastName ?? null,
+    studentDateOfBirth: input.studentDateOfBirth,
+    bloodGroup: input.bloodGroup ?? null,
+    classLevelId,
+    guardianName: input.guardianName,
+    relation: input.relation,
+    email: input.email,
+    address: input.address,
+    fatherName: input.fatherName ?? null,
+    secondContactRelation: input.secondContactRelation,
+    motherName: input.motherName ?? null,
+    motherPhone: normalisePhone(input.motherPhone),
+    motherEmail: input.motherEmail ?? null,
+  };
+
+  // Sending it again replaces what was said, so a family who mistyped can put
+  // it right themselves rather than ringing the school about a form. What the
+  // office has done with the enquiry — its status, its notes, whether they
+  // have been rung — is the office's and is left alone.
+  const existing = await prismaUnscoped.lead.findFirst({
+    where: { schoolId: school.id, phone },
     select: { id: true },
   });
+
+  const lead = existing
+    ? await prismaUnscoped.lead.update({
+        where: { id: existing.id },
+        data: details,
+        select: { id: true },
+      })
+    : await prismaUnscoped.lead.create({
+        data: { schoolId: school.id, phone, ...details },
+        select: { id: true },
+      });
 
   await writeAuditLog({
     action: 'LEAD_CREATED',
     entity: 'Lead',
-    entityId: created.id,
+    entityId: lead.id,
     schoolId: school.id,
-    metadata: { source: 'QR' },
+    metadata: { source: 'QR', amended: existing !== null },
   });
 
   // Says only that it arrived. The reply to a stranger never confirms whether
@@ -125,9 +169,10 @@ export async function listLeads(query: ListLeadsQuery): Promise<Paginated<LeadSu
   if (query.search) {
     const digits = query.search.replace(/[^0-9]/g, '');
     where.OR = [
-      { parentName: { contains: query.search } },
-      { childName: { contains: query.search } },
-      ...(digits ? [{ parentPhone: { contains: digits } }] : []),
+      { guardianName: { contains: query.search } },
+      { studentFirstName: { contains: query.search } },
+      { studentLastName: { contains: query.search } },
+      ...(digits ? [{ phone: { contains: digits } }] : []),
     ];
   }
 

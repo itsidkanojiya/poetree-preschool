@@ -1,32 +1,64 @@
 import { z } from 'zod';
-import { LEAD_STATUSES, type LeadStatus } from '../enums.js';
-import { emailSchema, idSchema, paginationQuerySchema, phoneSchema } from './common.js';
+import {
+  GUARDIAN_RELATIONS,
+  LEAD_STATUSES,
+  type GuardianRelation,
+  type LeadStatus,
+} from '../enums.js';
+import { emailSchema, idSchema, nameSchema, paginationQuerySchema, phoneSchema } from './common.js';
 
 /**
- * An admission enquiry: a family who scanned the school's QR code at the gate
- * and left their number, before any account or registration exists.
+ * An admission enquiry: a family who scanned the school's QR code at the gate.
  *
- * Deliberately shorter than a registration. A parent standing in a corridor
- * with a pushchair will not type a date of birth and three names, so this asks
- * for a number to ring back on and treats everything else as a bonus. The
- * office turns a promising enquiry into a registration later, where the full
- * form is asked for properly.
+ * It asks for what the registration form asks for, less the password — a
+ * family at the gate gives the school everything it needs, and the office
+ * admits them through Add student once it has rung them. Nothing here opens an
+ * account, and nothing is verified: there are no codes, so a number and an
+ * address are what the family typed, not facts.
  */
 
 /** A form posts "" for a box left empty; treat that as not answered. */
 const blankToUndefined = <T extends z.ZodTypeAny>(schema: T) =>
   z.preprocess((value) => (value === '' || value === null ? undefined : value), schema.optional());
 
-export const createLeadSchema = z.object({
-  parentName: z.string().trim().min(1, 'Enter your name').max(120),
-  parentPhone: phoneSchema,
-  parentEmail: blankToUndefined(emailSchema),
-  childName: blankToUndefined(z.string().trim().max(120)),
-  /** The standard the family asked about. */
-  classLevelId: blankToUndefined(idSchema),
-  /** Roughly how old the child is, to help the office place them. */
-  childAgeMonths: blankToUndefined(z.coerce.number().int().min(0).max(240)),
-});
+export const createLeadSchema = z
+  .object({
+    /** The child, in three parts. Only the given name is demanded. */
+    studentFirstName: z.string().trim().min(1, 'Enter your child’s name').max(60),
+    studentMiddleName: blankToUndefined(z.string().trim().max(60)),
+    studentLastName: blankToUndefined(z.string().trim().max(60)),
+    studentDateOfBirth: z.coerce
+      .date()
+      .refine((value) => value.getTime() < Date.now(), {
+        message: 'A date of birth cannot be in the future',
+      })
+      .refine((value) => value.getTime() > Date.now() - 25 * 365 * 24 * 60 * 60 * 1000, {
+        message: 'Check the year — that is not a preschool child',
+      }),
+    bloodGroup: blankToUndefined(z.string().trim().max(8)),
+    /** Optional here, unlike a registration: a family at the gate may not know. */
+    classLevelId: blankToUndefined(idSchema),
+
+    guardianName: nameSchema,
+    relation: z.enum(GUARDIAN_RELATIONS).default('FATHER'),
+    phone: phoneSchema,
+    email: emailSchema,
+    address: z.string().trim().min(5, 'Enter your address').max(300),
+    fatherName: blankToUndefined(z.string().trim().max(120)),
+
+    secondContactRelation: z.enum(['MOTHER', 'GUARDIAN']).default('MOTHER'),
+    motherName: blankToUndefined(z.string().trim().max(120)),
+    motherPhone: phoneSchema,
+    motherEmail: blankToUndefined(emailSchema),
+  })
+  .refine(
+    (v) => v.secondContactRelation !== 'GUARDIAN' || (v.motherName?.trim().length ?? 0) >= 2,
+    { message: 'Enter the guardian’s name', path: ['motherName'] },
+  )
+  .refine((v) => normalisePhone(v.motherPhone) !== normalisePhone(v.phone), {
+    message: 'The second number must be a different phone from the first',
+    path: ['motherPhone'],
+  });
 
 export const updateLeadStatusSchema = z.object({
   status: z.enum(LEAD_STATUSES),
@@ -53,12 +85,26 @@ export function normalisePhone(phone: string): string {
 
 export interface LeadSummary {
   id: string;
-  parentName: string;
-  parentPhone: string;
-  parentEmail: string | null;
-  childName: string | null;
-  classLevel: { id: string; name: string } | null;
-  childAgeMonths: number | null;
+  student: {
+    firstName: string | null;
+    middleName: string | null;
+    lastName: string | null;
+    dateOfBirth: string | null;
+    bloodGroup: string | null;
+    classLevel: { id: string; name: string } | null;
+  };
+  guardianName: string;
+  relation: GuardianRelation;
+  phone: string;
+  email: string | null;
+  address: string | null;
+  fatherName: string | null;
+  secondContact: {
+    relation: GuardianRelation;
+    name: string | null;
+    phone: string | null;
+    email: string | null;
+  };
   status: LeadStatus;
   followUpNotes: string | null;
   lastContactedAt: string | null;

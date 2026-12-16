@@ -3,18 +3,32 @@
 import { isApiErrorBody } from '@poetree/shared';
 import { API_BASE_URL } from '@/lib/api';
 
+/** Every box on the form, so a refusal does not empty what was already typed. */
+const FIELDS = [
+  'studentFirstName',
+  'studentMiddleName',
+  'studentLastName',
+  'studentDateOfBirth',
+  'bloodGroup',
+  'classLevelId',
+  'guardianName',
+  'relation',
+  'phone',
+  'email',
+  'address',
+  'fatherName',
+  'secondContactRelation',
+  'motherName',
+  'motherPhone',
+  'motherEmail',
+] as const;
+
+export type EnquiryValues = Partial<Record<(typeof FIELDS)[number], string>>;
+
 export interface EnquiryState {
   error?: string;
   received?: boolean;
-  /** Kept so a refusal does not empty the boxes the family already filled. */
-  values?: {
-    parentName?: string;
-    parentPhone?: string;
-    parentEmail?: string;
-    childName?: string;
-    classLevelId?: string;
-    childAgeMonths?: string;
-  };
+  values?: EnquiryValues;
 }
 
 /**
@@ -28,17 +42,10 @@ export async function submitEnquiryAction(
   _prev: EnquiryState,
   formData: FormData,
 ): Promise<EnquiryState> {
-  const values = {
-    parentName: String(formData.get('parentName') ?? '').trim(),
-    parentPhone: String(formData.get('parentPhone') ?? '').trim(),
-    parentEmail: String(formData.get('parentEmail') ?? '').trim(),
-    childName: String(formData.get('childName') ?? '').trim(),
-    classLevelId: String(formData.get('classLevelId') ?? '').trim(),
-    childAgeMonths: String(formData.get('childAgeMonths') ?? '').trim(),
-  };
-
-  if (!values.parentName) return { values, error: 'Please tell us your name.' };
-  if (!values.parentPhone) return { values, error: 'Please leave a number we can ring you on.' };
+  const values: EnquiryValues = {};
+  for (const field of FIELDS) {
+    values[field] = String(formData.get(field) ?? '').trim();
+  }
 
   try {
     const response = await fetch(
@@ -53,11 +60,20 @@ export async function submitEnquiryAction(
 
     if (!response.ok) {
       const payload: unknown = await response.json().catch(() => null);
+      // The API answers a bad form with a path per field. One sentence naming
+      // the box beats "Some fields need attention" over a form this long.
+      const detail =
+        isApiErrorBody(payload) && Array.isArray(payload.error.details)
+          ? (payload.error.details as Array<{ path?: unknown; message?: unknown }>)[0]
+          : undefined;
+
       return {
         values,
-        error: isApiErrorBody(payload)
-          ? payload.error.message
-          : 'We could not send that. Please try again.',
+        error: detail?.message
+          ? `${String(detail.message)}${detail.path ? ` (${String(detail.path)})` : ''}`
+          : isApiErrorBody(payload)
+            ? payload.error.message
+            : 'We could not send that. Please try again.',
       };
     }
 

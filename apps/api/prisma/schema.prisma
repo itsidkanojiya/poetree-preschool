@@ -922,21 +922,42 @@ model ParentRegistration {
 /// An admission enquiry left by a family who scanned the school's QR code,
 /// before any account, registration or child record exists.
 ///
-/// The phone number is stored as its last ten digits, so the unique index below
-/// catches the same family enquiring twice however they typed it.
+/// It asks for what a registration asks for, less the password: a family at
+/// the gate gives the school everything it needs, and the office admits them
+/// through Add student once it has spoken to them. Field names follow
+/// ParentRegistration so the two read the same way.
+///
+/// Almost everything is nullable. The form demands a good deal, but rows left
+/// by an earlier, shorter version of it have none of this, and a column the
+/// database insists on would have meant throwing those enquiries away.
 model Lead {
   id       String @id @default(cuid())
   schoolId String
 
-  parentName  String  @db.VarChar(120)
-  parentPhone String  @db.VarChar(20)
-  parentEmail String? @db.VarChar(160)
-
-  childName String? @db.VarChar(120)
+  /// The child, in three parts, as a school form in India asks for them.
+  studentFirstName   String?   @db.VarChar(60)
+  studentMiddleName  String?   @db.VarChar(60)
+  studentLastName    String?   @db.VarChar(60)
+  studentDateOfBirth DateTime?
+  bloodGroup         String?   @db.VarChar(8)
   /// The standard the family asked about.
-  classLevelId   String?
-  /// Roughly how old the child is, to help the office place them.
-  childAgeMonths Int?
+  classLevelId       String?
+
+  /// The parent who would hold the account, were this a registration.
+  guardianName String           @db.VarChar(120)
+  relation     GuardianRelation @default(FATHER)
+  /// Stored as its last ten digits, so the unique index below catches the same
+  /// family enquiring twice however they typed it.
+  phone        String           @db.VarChar(20)
+  email        String?          @db.VarChar(160)
+  address      String?          @db.VarChar(300)
+  fatherName   String?          @db.VarChar(120)
+
+  /// The second number, and whose it is.
+  secondContactRelation GuardianRelation @default(MOTHER)
+  motherName            String?          @db.VarChar(120)
+  motherPhone           String?          @db.VarChar(20)
+  motherEmail           String?          @db.VarChar(160)
 
   status        LeadStatus @default(INQUIRED)
   followUpNotes String?    @db.VarChar(500)
@@ -952,7 +973,7 @@ model Lead {
   school     School      @relation(fields: [schoolId], references: [id], onDelete: Cascade)
   classLevel ClassLevel? @relation(fields: [classLevelId], references: [id], onDelete: SetNull)
 
-  @@unique([schoolId, parentPhone])
+  @@unique([schoolId, phone])
   @@index([schoolId, status])
   @@map("leads")
 }

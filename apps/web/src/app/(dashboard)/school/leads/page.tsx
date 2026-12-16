@@ -30,8 +30,15 @@ const TONES: Record<string, 'neutral' | 'brand' | 'gold' | 'good' | 'bad'> = {
   REJECTED: 'neutral',
 };
 
-const months = (value: number) =>
-  value < 24 ? `${value} months old` : `${Math.floor(value / 12)} years old`;
+const shown = (value: string | null) => value?.trim() || null;
+
+const childName = (lead: LeadSummary) =>
+  [lead.student.firstName, lead.student.middleName, lead.student.lastName]
+    .filter(Boolean)
+    .join(' ') || 'A child';
+
+const asDate = (value: string | null) =>
+  value ? new Date(value).toLocaleDateString('en-IN') : null;
 
 /** The enquiry form's address, as a family's phone would reach it. */
 async function enquiryAddress(code: string): Promise<string> {
@@ -135,7 +142,7 @@ export default async function LeadsPage({
           type="search"
           name="search"
           defaultValue={search ?? ''}
-          placeholder="A name or a number"
+          placeholder="A name, a child or a number"
           aria-label="Search enquiries"
           className="w-full rounded-xl border-0 bg-white px-3.5 py-2.5 text-base shadow-sm ring-1 ring-inset ring-navy-950/15 sm:text-sm"
         />
@@ -163,31 +170,57 @@ export default async function LeadsPage({
               <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="text-base font-semibold text-navy-950">{lead.parentName}</h2>
+                    <h2 className="text-base font-semibold text-navy-950">{childName(lead)}</h2>
                     <Pill tone={TONES[lead.status] ?? 'neutral'}>
                       {TABS.find((t) => t.key === lead.status)?.label ?? lead.status}
                     </Pill>
                   </div>
-                  <p className="mt-1 text-sm text-slate-600">
-                    <a href={`tel:${lead.parentPhone}`} className="font-medium text-navy-800">
-                      {lead.parentPhone}
-                    </a>
-                    {lead.parentEmail ? ` · ${lead.parentEmail}` : null}
-                  </p>
+
                   <p className="mt-1 text-sm text-slate-500">
                     {[
-                      lead.childName,
-                      lead.classLevel?.name,
-                      lead.childAgeMonths === null ? null : months(lead.childAgeMonths),
+                      asDate(lead.student.dateOfBirth) &&
+                        `Born ${asDate(lead.student.dateOfBirth)}`,
+                      lead.student.classLevel?.name,
+                      shown(lead.student.bloodGroup),
                     ]
                       .filter(Boolean)
                       .join(' · ') || 'Nothing said about the child'}
                   </p>
-                  <p className="mt-1 text-xs text-slate-400">
-                    Left {new Date(lead.createdAt).toLocaleDateString('en-IN')}
-                    {lead.lastContactedAt
-                      ? ` · last rung ${new Date(lead.lastContactedAt).toLocaleDateString('en-IN')}`
-                      : null}
+
+                  <p className="mt-3 text-sm text-slate-600">
+                    <span className="font-medium text-navy-950">{lead.guardianName}</span>{' '}
+                    <span className="text-slate-400">({lead.relation.toLowerCase()})</span>
+                    {' · '}
+                    <a href={`tel:${lead.phone}`} className="font-medium text-navy-800">
+                      {lead.phone}
+                    </a>
+                    {lead.email ? ` · ${lead.email}` : null}
+                  </p>
+
+                  {lead.secondContact.phone ? (
+                    <p className="mt-1 text-sm text-slate-600">
+                      {shown(lead.secondContact.name) ?? 'Second contact'}{' '}
+                      <span className="text-slate-400">
+                        ({lead.secondContact.relation.toLowerCase()})
+                      </span>
+                      {' · '}
+                      <a
+                        href={`tel:${lead.secondContact.phone}`}
+                        className="font-medium text-navy-800"
+                      >
+                        {lead.secondContact.phone}
+                      </a>
+                      {lead.secondContact.email ? ` · ${lead.secondContact.email}` : null}
+                    </p>
+                  ) : null}
+
+                  {shown(lead.address) ? (
+                    <p className="mt-1 text-sm text-slate-500">{lead.address}</p>
+                  ) : null}
+
+                  <p className="mt-2 text-xs text-slate-400">
+                    Left {asDate(lead.createdAt)}
+                    {lead.lastContactedAt ? ` · last rung ${asDate(lead.lastContactedAt)}` : null}
                   </p>
                 </div>
 

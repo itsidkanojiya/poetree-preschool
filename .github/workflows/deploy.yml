@@ -79,6 +79,7 @@ jobs:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_PORT: ${{ secrets.VPS_PORT }}
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_HOST_KEY: ${{ secrets.VPS_HOST_KEY }}
         run: |
           set -euo pipefail
 
@@ -95,32 +96,42 @@ jobs:
           printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
 
-          # ssh-keyscan reaches over the network, so a blip between the runner
-          # and the VPS would otherwise fail the whole deploy under `set -e`.
-          # Check we actually captured a host key rather than trusting the exit
-          # code.
+          # The host key, without asking the network for it.
           #
-          # Three attempts over 45s was not enough: a deploy failed here having
-          # never reached the box at all — sshd logged no connection from the
-          # runner, while a runner an hour earlier had connected fine. Whatever
-          # dropped it lasted longer than the window we allowed for it. Six
-          # attempts backing off to 30s covers about four minutes, which is
-          # cheap next to a release that does not happen.
-          delay=5
-          for attempt in 1 2 3 4 5 6; do
-            ssh-keyscan -T 15 -p "${VPS_PORT:-22}" -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
-            if [ -s ~/.ssh/known_hosts ]; then
-              echo "Host key captured on attempt ${attempt}"
-              break
-            fi
-            echo "ssh-keyscan attempt ${attempt} returned nothing; retrying in ${delay}s"
-            sleep "$delay"
-            [ "$delay" -lt 30 ] && delay=$((delay * 2))
-          done
+          # ssh-keyscan has to open its own connection to the VPS before the
+          # deploy opens its real one, and that first connection is the one
+          # that keeps failing — three releases lost in a single day, each
+          # after six attempts over four minutes, while the box answered fine
+          # from everywhere else. A host key does not change; fetching it on
+          # every release bought nothing and cost the release.
+          #
+          # VPS_HOST_KEY holds the known_hosts line. It is a PUBLIC key — the
+          # server hands it to anyone who connects — and it is a secret here
+          # only because it names the host, which is itself a secret.
+          if [ -n "${VPS_HOST_KEY:-}" ]; then
+            printf '%s\n' "$VPS_HOST_KEY" > ~/.ssh/known_hosts
+            echo "Host key read from VPS_HOST_KEY; no network call needed."
+          else
+            # Not set yet: fall back to asking the box, as before. Six attempts
+            # backing off to 30s covers about four minutes.
+            echo "::warning::VPS_HOST_KEY is not set, falling back to ssh-keyscan."
+            echo "::warning::Set it to stop deploys failing when the runner cannot reach the VPS."
+            delay=5
+            for attempt in 1 2 3 4 5 6; do
+              ssh-keyscan -T 15 -p "${VPS_PORT:-22}" -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
+              if [ -s ~/.ssh/known_hosts ]; then
+                echo "Host key captured on attempt ${attempt}"
+                break
+              fi
+              echo "ssh-keyscan attempt ${attempt} returned nothing; retrying in ${delay}s"
+              sleep "$delay"
+              [ "$delay" -lt 30 ] && delay=$((delay * 2))
+            done
+          fi
 
           if [ ! -s ~/.ssh/known_hosts ]; then
-            echo "::error::Could not reach ${VPS_HOST}:${VPS_PORT:-22} to read its host key."
-            echo "::error::The VPS was unreachable from this runner. Re-run the job."
+            echo "::error::No host key for ${VPS_HOST}:${VPS_PORT:-22}."
+            echo "::error::Set the VPS_HOST_KEY secret, or re-run if the VPS was briefly unreachable."
             exit 1
           fi
 

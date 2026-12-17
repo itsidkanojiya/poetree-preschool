@@ -115,12 +115,24 @@ jobs:
           #
           # The key is PUBLIC — the server hands it to anyone who connects.
           if [ -n "${VPS_HOST_KEY:-}" ]; then
-            if [ "${VPS_PORT:-22}" = "22" ]; then
-              printf '%s %s\n' "$VPS_HOST" "$VPS_HOST_KEY" > ~/.ssh/known_hosts
-            else
-              printf '[%s]:%s %s\n' "$VPS_HOST" "${VPS_PORT}" "$VPS_HOST_KEY" > ~/.ssh/known_hosts
-            fi
-            echo "Host key read from VPS_HOST_KEY; no network call needed."
+            # Both shapes are accepted, because the secret cannot be read back
+            # to see which was saved: the key alone ("ssh-ed25519 AAAA..."),
+            # which is preferred and gets the host attached here, or a whole
+            # known_hosts line already carrying its own host.
+            case "$VPS_HOST_KEY" in
+              ssh-*|ecdsa-*)
+                if [ "${VPS_PORT:-22}" = "22" ]; then
+                  printf '%s %s\n' "$VPS_HOST" "$VPS_HOST_KEY" > ~/.ssh/known_hosts
+                else
+                  printf '[%s]:%s %s\n' "$VPS_HOST" "${VPS_PORT}" "$VPS_HOST_KEY" > ~/.ssh/known_hosts
+                fi
+                echo "Host key read from VPS_HOST_KEY (key only); host attached here."
+                ;;
+              *)
+                printf '%s\n' "$VPS_HOST_KEY" > ~/.ssh/known_hosts
+                echo "Host key read from VPS_HOST_KEY (full known_hosts line)."
+                ;;
+            esac
           else
             # Not set yet: fall back to asking the box, as before. Six attempts
             # backing off to 30s covers about four minutes.

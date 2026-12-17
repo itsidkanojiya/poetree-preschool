@@ -169,10 +169,15 @@ describe.skipIf(!dbUp)('the school overview', () => {
 
   it('says what is waiting on the office', async () => {
     const res = await api.get(`${BASE}/dashboard/overview`).set(auth(admin)).expect(200);
-    expect(res.body.attention).toEqual({ registrations: 0, payments: 0, overdue: 1 });
+    expect(res.body.attention).toEqual({
+      registrations: 0,
+      payments: 0,
+      overdue: 1,
+      enquiries: 0,
+    });
 
     const badges = await api.get(`${BASE}/dashboard/attention`).set(auth(admin)).expect(200);
-    expect(badges.body).toEqual({ registrations: 0, payments: 0, overdue: 1 });
+    expect(badges.body).toEqual({ registrations: 0, payments: 0, overdue: 1, enquiries: 0 });
   });
 
   it('lists birthdays today and in the week ahead, from this school only', async () => {

@@ -23,6 +23,7 @@ export async function updateLeadStatusAction(
 ): Promise<LeadState> {
   const status = String(formData.get('status') ?? '').trim() as LeadStatus;
   const followUpNotes = String(formData.get('followUpNotes') ?? '').trim();
+  const remindOn = String(formData.get('remindOn') ?? '').trim();
 
   if (!ID.test(leadId)) return { error: 'Not an enquiry.' };
   if (!status) return { error: 'Choose where you have got to with this family.' };
@@ -31,7 +32,7 @@ export async function updateLeadStatusAction(
     await apiFetch(`/leads/${leadId}/status`, {
       method: 'PUT',
       redirectOnAuthFailure: false,
-      body: { status, followUpNotes },
+      body: { status, followUpNotes, remindOn },
     });
   } catch (error) {
     return { error: errorMessage(error) };
@@ -40,4 +41,21 @@ export async function updateLeadStatusAction(
   revalidatePath('/school/leads');
   revalidatePath('/school');
   return { success: 'Saved.' };
+}
+
+/** An enquiry, for good. */
+export async function deleteLeadAction(
+  leadId: string,
+  _prev: LeadState,
+  _formData: FormData,
+): Promise<LeadState & { done?: boolean }> {
+  if (!ID.test(leadId)) return { error: 'Not an enquiry.' };
+  try {
+    await apiFetch(`/leads/${leadId}`, { method: 'DELETE', redirectOnAuthFailure: false });
+  } catch (error) {
+    return { error: errorMessage(error) };
+  }
+  revalidatePath('/school/leads');
+  revalidatePath('/school');
+  return { done: true };
 }

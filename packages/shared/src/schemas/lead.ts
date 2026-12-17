@@ -63,13 +63,28 @@ export const createLeadSchema = z
 export const updateLeadStatusSchema = z.object({
   status: z.enum(LEAD_STATUSES),
   followUpNotes: blankToUndefined(z.string().trim().max(500)),
+  /**
+   * The day to ring them back. Empty clears it, which is how the office says
+   * "nothing more to do here" without changing where the enquiry has got to.
+   */
+  remindOn: z.preprocess(
+    (value) => (value === '' || value === null ? null : value),
+    z.coerce.date().nullable().optional(),
+  ),
 });
+
+/**
+ * The office correcting what a family typed — a misheard surname, a number
+ * with a digit missing. The same fields the family filled in.
+ */
+export const updateLeadSchema = createLeadSchema;
 
 export const listLeadsQuerySchema = paginationQuerySchema.extend({
   status: z.enum(LEAD_STATUSES).optional(),
 });
 
 export type CreateLeadInput = z.infer<typeof createLeadSchema>;
+export type UpdateLeadInput = z.infer<typeof updateLeadSchema>;
 export type UpdateLeadStatusInput = z.infer<typeof updateLeadStatusSchema>;
 export type ListLeadsQuery = z.infer<typeof listLeadsQuerySchema>;
 
@@ -107,6 +122,8 @@ export interface LeadSummary {
   };
   status: LeadStatus;
   followUpNotes: string | null;
+  /** The day the office means to ring them back, if it set one. */
+  remindOn: string | null;
   lastContactedAt: string | null;
   convertedAt: string | null;
   createdAt: string;

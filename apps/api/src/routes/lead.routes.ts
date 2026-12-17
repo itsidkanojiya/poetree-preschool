@@ -2,8 +2,10 @@ import { Router } from 'express';
 import {
   idParamSchema,
   listLeadsQuerySchema,
+  updateLeadSchema,
   updateLeadStatusSchema,
   type ListLeadsQuery,
+  type UpdateLeadInput,
   type UpdateLeadStatusInput,
 } from '@poetree/shared';
 import { asyncHandler } from '../middleware/asyncHandler.js';
@@ -49,5 +51,32 @@ leadRouter.put(
         req.auth!.userId,
       ),
     );
+  }),
+);
+
+/** The office correcting what a family typed. */
+leadRouter.put(
+  '/:id',
+  manage,
+  validate({ params: idParamSchema, body: updateLeadSchema }),
+  asyncHandler(async (req, res) => {
+    res.json(
+      await leads.updateLead(
+        params<{ id: string }>(req).id,
+        body<UpdateLeadInput>(req),
+        req.auth!.userId,
+      ),
+    );
+  }),
+);
+
+/** For good: an enquiry is a note to ring somebody, not a record to keep. */
+leadRouter.delete(
+  '/:id',
+  manage,
+  validate({ params: idParamSchema }),
+  asyncHandler(async (req, res) => {
+    await leads.deleteLead(params<{ id: string }>(req).id, req.auth!.userId);
+    res.status(204).end();
   }),
 );

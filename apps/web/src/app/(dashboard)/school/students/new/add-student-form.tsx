@@ -4,7 +4,7 @@ import { useActionState } from 'react';
 import { GENDERS, type ClassroomSummary } from '@poetree/shared';
 import { Field, FieldSet, FormError, Input, Select } from '@/components/ui/form';
 import { KeptForm, PendingButton } from '@/components/ui/kept-form';
-import { FamilyFields } from '../family-fields';
+import { FamilyFields, type FamilyPrefill } from '../family-fields';
 import { createStudentWithFamilyAction, type FamilyState } from '../family-actions';
 
 const titleCase = (value: string) => value.charAt(0) + value.slice(1).toLowerCase();
@@ -17,13 +17,26 @@ const titleCase = (value: string) => value.charAt(0) + value.slice(1).toLowerCas
  * opened with the child, or one already here is found by name or number — and
  * the office lands on the child's page, where a second parent can be linked.
  */
+/** An enquiry's answers, carried over so the office types nothing twice. */
+export interface StudentPrefill {
+  firstName?: string;
+  middleName?: string;
+  lastName?: string;
+  dateOfBirth?: string;
+  bloodGroup?: string;
+  family?: FamilyPrefill;
+}
+
 export function AddStudentForm({
   classrooms,
   numbering,
+  prefill,
 }: {
   classrooms: ClassroomSummary[];
   /** How the school numbers children, and what a blank number issues. */
   numbering: { mode: 'AUTO' | 'MANUAL'; next: string };
+  /** Filled in from an admission enquiry; absent when added from scratch. */
+  prefill?: StudentPrefill;
 }) {
   const manual = numbering.mode === 'MANUAL';
   const [state, formAction, pending] = useActionState<FamilyState, FormData>(
@@ -37,13 +50,13 @@ export function AddStudentForm({
           father's name, surname. */}
       <FieldSet legend="The child">
         <Field label="First name" required>
-          <Input name="firstName" required maxLength={60} />
+          <Input name="firstName" required maxLength={60} defaultValue={prefill?.firstName} />
         </Field>
         <Field label="Middle name" hint="The father’s given name.">
-          <Input name="middleName" maxLength={60} />
+          <Input name="middleName" maxLength={60} defaultValue={prefill?.middleName} />
         </Field>
         <Field label="Surname">
-          <Input name="lastName" maxLength={60} />
+          <Input name="lastName" maxLength={60} defaultValue={prefill?.lastName} />
         </Field>
         <Field label="Date of birth" required>
           <Input
@@ -51,6 +64,7 @@ export function AddStudentForm({
             type="date"
             required
             max={new Date().toISOString().slice(0, 10)}
+            defaultValue={prefill?.dateOfBirth}
           />
         </Field>
         <Field label="Gender" required>
@@ -66,7 +80,7 @@ export function AddStudentForm({
           </Select>
         </Field>
         <Field label="Blood group">
-          <Input name="bloodGroup" maxLength={8} />
+          <Input name="bloodGroup" maxLength={8} defaultValue={prefill?.bloodGroup} />
         </Field>
       </FieldSet>
 
@@ -115,7 +129,7 @@ export function AddStudentForm({
           A child is reached through a parent’s account and never signs in themselves. They become
           the main contact; add a second parent on the child’s page.
         </p>
-        <FamilyFields state={state} pending={pending} />
+        <FamilyFields state={state} pending={pending} prefill={prefill?.family} />
       </fieldset>
 
       {/* With an account to use instead, the reason sits beside that offer. */}

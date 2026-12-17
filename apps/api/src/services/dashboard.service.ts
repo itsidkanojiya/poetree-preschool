@@ -3,6 +3,7 @@ import { birthdayThisYear } from '../lib/birthdays.js';
 import { addDays, schoolToday } from '../lib/feeSchedule.js';
 import { studentName } from '../lib/names.js';
 import { pendingRegistrationCount } from './registration.service.js';
+import * as leads from './lead.service.js';
 import { holdsParent, holdsTeacher } from './roles.service.js';
 
 /**
@@ -17,9 +18,10 @@ export async function attention(): Promise<{
   registrations: number;
   payments: number;
   overdue: number;
+  enquiries: number;
 }> {
   const today = schoolToday(new Date());
-  const [registrations, payments, overdue] = await Promise.all([
+  const [registrations, payments, overdue, enquiries] = await Promise.all([
     pendingRegistrationCount(),
     prisma.paymentProof.count({ where: { status: 'WAITING' } }),
     prisma.feeInvoice.count({
@@ -28,8 +30,10 @@ export async function attention(): Promise<{
         dueDate: { lt: new Date(`${today}T00:00:00Z`) },
       },
     }),
+    // Enquiries the office meant to ring by today and has not finished with.
+    leads.dueCount(),
   ]);
-  return { registrations, payments, overdue };
+  return { registrations, payments, overdue, enquiries };
 }
 
 /** The last twelve months, oldest first, as YYYY-MM. */

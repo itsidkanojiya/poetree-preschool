@@ -4,6 +4,7 @@ import {
   type CreateLeadInput,
   type LeadSummary,
   type ListLeadsQuery,
+  type UpdateLeadInput,
   type Paginated,
   type UpdateLeadStatusInput,
 } from '@poetree/shared';
@@ -42,6 +43,7 @@ const summarySelect = {
   motherEmail: true,
   status: true,
   followUpNotes: true,
+  remindOn: true,
   lastContactedAt: true,
   convertedAt: true,
   createdAt: true,
@@ -75,6 +77,7 @@ function toSummary(row: SummaryRow): LeadSummary {
     },
     status: row.status,
     followUpNotes: row.followUpNotes,
+    remindOn: row.remindOn?.toISOString().slice(0, 10) ?? null,
     lastContactedAt: row.lastContactedAt?.toISOString() ?? null,
     convertedAt: row.convertedAt?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),
@@ -218,6 +221,7 @@ export async function updateLeadStatus(
     data: {
       status: input.status,
       ...(input.followUpNotes === undefined ? {} : { followUpNotes: input.followUpNotes }),
+      ...(input.remindOn === undefined ? {} : { remindOn: input.remindOn }),
       // Anything past "nobody has called them" means somebody just did.
       ...(input.status === 'INQUIRED' ? {} : { lastContactedAt: new Date() }),
       convertedAt: input.status === 'CONVERTED' ? new Date() : null,
@@ -236,4 +240,112 @@ export async function updateLeadStatus(
   });
 
   return toSummary(updated);
+}
+
+/**
+ * The office correcting what a family typed.
+ *
+ * The number is the enquiry's identity — the unique index is on it — so
+ * changing it to one the school already holds is refused by name rather than
+ * by a constraint error nobody can read.
+ */
+export async function updateLead(
+  leadId: string,
+  input: UpdateLeadInput,
+  actorUserId: string,
+): Promise<LeadSummary> {
+  const schoolId = requireSchoolId();
+  const existing = await prisma.lead.findFirst({ where: { id: leadId }, select: { id: true } });
+  if (!existing) throw ApiError.notFound('Enquiry not found');
+
+  const phone = normalisePhone(input.phone);
+  const clash = await prisma.lead.findFirst({
+    where: { phone, id: { not: existing.id } },
+    select: { guardianName: true },
+  });
+  if (clash) {
+    throw ApiError.conflict(`${clash.guardianName} already enquired from that number.`);
+  }
+
+  const classLevelId = input.classLevelId
+    ? ((
+        await prisma.classLevel.findFirst({
+          where: { id: input.classLevelId, isActive: true },
+          select: { id: true },
+        })
+      )?.id ?? null)
+    : null;
+
+  const updated = await prisma.lead.update({
+    where: { id: existing.id },
+    data: {
+      studentFirstName: input.studentFirstName,
+      studentMiddleName: input.studentMiddleName ?? null,
+      studentLastName: input.studentLastName ?? null,
+      studentDateOfBirth: input.studentDateOfBirth,
+      bloodGroup: input.bloodGroup ?? null,
+      classLevelId,
+      guardianName: input.guardianName,
+      relation: input.relation,
+      phone,
+      email: input.email,
+      address: input.address,
+      fatherName: input.fatherName ?? null,
+      secondContactRelation: input.secondContactRelation,
+      motherName: input.motherName ?? null,
+      motherPhone: normalisePhone(input.motherPhone),
+      motherEmail: input.motherEmail ?? null,
+    },
+    select: summarySelect,
+  });
+
+  await writeAuditLog({
+    action: 'LEAD_UPDATED',
+    entity: 'Lead',
+    entityId: existing.id,
+    schoolId,
+    actorUserId,
+  });
+
+  return toSummary(updated);
+}
+
+/**
+ * For good. An enquiry is a note to ring somebody, not a record the school is
+ * obliged to keep, and a list full of wrong numbers is worse than a short one.
+ */
+export async function deleteLead(leadId: string, actorUserId: string): Promise<void> {
+  const schoolId = requireSchoolId();
+  const lead = await prisma.lead.findFirst({
+    where: { id: leadId },
+    select: { id: true, guardianName: true, phone: true },
+  });
+  if (!lead) throw ApiError.notFound('Enquiry not found');
+
+  await prisma.lead.delete({ where: { id: lead.id } });
+  await writeAuditLog({
+    action: 'LEAD_DELETED',
+    entity: 'Lead',
+    entityId: lead.id,
+    schoolId,
+    actorUserId,
+    before: { guardianName: lead.guardianName, phone: lead.phone },
+  });
+}
+
+/**
+ * Enquiries the office meant to ring by today and has not finished with.
+ *
+ * Converted and rejected enquiries are done with, whatever date is still on
+ * them, so they never keep the count up.
+ */
+export async function dueCount(): Promise<number> {
+  const today = new Date();
+  today.setUTCHours(0, 0, 0, 0);
+  return prisma.lead.count({
+    where: {
+      remindOn: { lte: today },
+      status: { notIn: ['CONVERTED', 'REJECTED'] },
+    },
+  });
 }

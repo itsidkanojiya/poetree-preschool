@@ -7,6 +7,8 @@ import { qrFor } from '@/lib/qr';
 import { Card, EmptyState, PageHeader, Pill } from '@/components/ui/layout';
 import { Pagination } from '@/components/ui/table';
 import { FollowUp } from './follow-up';
+import { DeleteButton } from '@/components/ui/delete-button';
+import { deleteLeadAction } from './actions';
 import { QrDownloads } from './qr-downloads';
 
 export const metadata: Metadata = { title: 'Enquiries · Poetree' };
@@ -59,9 +61,10 @@ async function enquiryAddress(code: string): Promise<string> {
 export default async function LeadsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ page?: string; search?: string; status?: string }>;
+  searchParams: Promise<{ page?: string; search?: string; status?: string; due?: string }>;
 }) {
-  const { page = '1', search, status = '' } = await searchParams;
+  const { page = '1', search, status = '', due } = await searchParams;
+  const onlyDue = due === '1';
 
   const [leads, school] = await Promise.all([
     apiFetch<Paginated<LeadSummary>>('/leads', {
@@ -69,6 +72,17 @@ export default async function LeadsPage({
     }),
     apiFetch<SchoolProfile>('/school/profile'),
   ]);
+
+  const today = new Date().toISOString().slice(0, 10);
+  const items = onlyDue
+    ? leads.items.filter(
+        (lead) =>
+          lead.remindOn !== null &&
+          lead.remindOn <= today &&
+          lead.status !== 'CONVERTED' &&
+          lead.status !== 'REJECTED',
+      )
+    : leads.items;
 
   const enquiryUrl = await enquiryAddress(school.code);
   const qr = qrFor(enquiryUrl);
@@ -121,12 +135,22 @@ export default async function LeadsPage({
       </div>
 
       <div className="mb-5 flex flex-wrap gap-2">
+        <Link
+          href="/school/leads?due=1"
+          className={`rounded-xl px-3.5 py-2 text-sm font-medium transition-colors ${
+            onlyDue
+              ? 'bg-rose-600 text-white'
+              : 'bg-white text-rose-700 ring-1 ring-inset ring-rose-200 hover:bg-rose-50'
+          }`}
+        >
+          To ring
+        </Link>
         {TABS.map((tab) => (
           <Link
             key={tab.key || 'all'}
             href={tab.key ? `/school/leads?status=${tab.key}` : '/school/leads'}
             className={`rounded-xl px-3.5 py-2 text-sm font-medium transition-colors ${
-              status === tab.key
+              !onlyDue && status === tab.key
                 ? 'bg-navy-900 text-white'
                 : 'bg-white text-navy-900 ring-1 ring-inset ring-navy-950/10 hover:bg-navy-50'
             }`}
@@ -154,7 +178,7 @@ export default async function LeadsPage({
         </button>
       </form>
 
-      {leads.items.length === 0 ? (
+      {items.length === 0 ? (
         <EmptyState
           title={search || status ? 'Nothing matches' : 'No enquiries yet'}
           description={
@@ -165,7 +189,7 @@ export default async function LeadsPage({
         />
       ) : (
         <div className="space-y-4">
-          {leads.items.map((lead) => (
+          {items.map((lead) => (
             <Card key={lead.id}>
               <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0">
@@ -222,6 +246,33 @@ export default async function LeadsPage({
                     Left {asDate(lead.createdAt)}
                     {lead.lastContactedAt ? ` · last rung ${asDate(lead.lastContactedAt)}` : null}
                   </p>
+
+                  {lead.remindOn ? (
+                    <p
+                      className={`mt-1 text-xs font-semibold ${
+                        lead.remindOn <= today ? 'text-rose-700' : 'text-slate-500'
+                      }`}
+                    >
+                      {lead.remindOn <= today ? 'Ring them' : 'Ring them on'}{' '}
+                      {asDate(lead.remindOn)}
+                    </p>
+                  ) : null}
+
+                  <div className="mt-2">
+                    <DeleteButton
+                      action={deleteLeadAction.bind(null, lead.id)}
+                      label="Delete this enquiry"
+                      title={`Delete ${lead.guardianName}’s enquiry?`}
+                      body={
+                        <p>
+                          The enquiry and everything the family typed is erased. This cannot be
+                          undone, and they would have to fill the form in again.
+                        </p>
+                      }
+                      confirmLabel="Delete for good"
+                      className="text-xs font-medium text-slate-500 underline underline-offset-4 transition-colors hover:text-rose-700"
+                    />
+                  </div>
                 </div>
 
                 <div className="w-full sm:max-w-xs">

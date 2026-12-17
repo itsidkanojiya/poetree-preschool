@@ -12,13 +12,19 @@ import { HeaderSearch } from './header-search';
 /** The counts beside the menu: what is waiting on the office. Never fatal. */
 async function officeBadges(): Promise<Record<string, number>> {
   try {
-    const waiting = await apiFetch<{ registrations: number; payments: number; overdue: number }>(
+    const waiting = await apiFetch<{
+      registrations: number;
+      payments: number;
+      overdue: number;
+      enquiries: number;
+    }>(
       '/dashboard/attention',
       { redirectOnAuthFailure: false },
     );
     return {
       '/school/registrations': waiting.registrations,
       '/school/fees': waiting.payments,
+      '/school/leads': waiting.enquiries,
     };
   } catch {
     return {};

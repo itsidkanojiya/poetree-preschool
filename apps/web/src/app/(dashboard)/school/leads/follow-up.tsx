@@ -3,7 +3,7 @@
 import { useActionState } from 'react';
 import Link from 'next/link';
 import { LEAD_STATUSES, type LeadSummary } from '@poetree/shared';
-import { Select, Textarea } from '@/components/ui/form';
+import { Input, Select, Textarea } from '@/components/ui/form';
 import { KeptForm, PendingButton } from '@/components/ui/kept-form';
 import { updateLeadStatusAction, type LeadState } from './actions';
 
@@ -50,10 +50,20 @@ export function FollowUp({ lead }: { lead: LeadSummary }) {
         aria-label="Notes"
       />
 
+      <label className="block">
+        <span className="mb-1 block text-xs font-medium text-slate-500">Ring them back on</span>
+        <Input
+          type="date"
+          name="remindOn"
+          defaultValue={lead.remindOn ?? ''}
+          aria-label="Ring them back on"
+        />
+      </label>
+
       <div className="flex flex-wrap items-center gap-3">
         <PendingButton pending={isPending}>Save</PendingButton>
         <Link
-          href="/school/students/new"
+          href={`/school/students/new?from=${lead.id}`}
           className="text-sm font-medium text-navy-700 underline underline-offset-4 hover:text-navy-900"
         >
           Admit this family

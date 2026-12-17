@@ -185,6 +185,63 @@ describe.skipIf(!dbUp)('admission enquiries', () => {
     expect(res.body.convertedAt).not.toBeNull();
   });
 
+  it('keeps a day to ring them back, and clears it when emptied', async () => {
+    const lead = await db.lead.findFirstOrThrow({ where: { schoolId: school.id } });
+
+    const set = await api
+      .put(`${BASE}/leads/${lead.id}/status`)
+      .set(auth(admin))
+      .send({ status: 'CONTACTED', remindOn: '2027-01-05' });
+    expect(set.body.remindOn).toBe('2027-01-05');
+
+    const cleared = await api
+      .put(`${BASE}/leads/${lead.id}/status`)
+      .set(auth(admin))
+      .send({ status: 'CONTACTED', remindOn: '' });
+    expect(cleared.body.remindOn).toBeNull();
+  });
+
+  it('lets the office correct what a family typed', async () => {
+    const lead = await db.lead.findFirstOrThrow({ where: { schoolId: school.id } });
+    const res = await api
+      .put(`${BASE}/leads/${lead.id}`)
+      .set(auth(admin))
+      .send(form({ studentFirstName: 'Aarav', guardianName: 'Nikhil R Shah' }));
+
+    expect(res.status).toBe(200);
+    expect(res.body.guardianName).toBe('Nikhil R Shah');
+  });
+
+  it('refuses an edit onto a number another enquiry already has', async () => {
+    await enquire(school.code, form({ phone: '98200 00009', motherPhone: '98200 00010' }));
+    const [first, second] = await db.lead.findMany({
+      where: { schoolId: school.id },
+      orderBy: { createdAt: 'asc' },
+    });
+
+    const res = await api
+      .put(`${BASE}/leads/${second!.id}`)
+      .set(auth(admin))
+      .send(form({ phone: first!.phone, motherPhone: '98200 00011' }));
+
+    expect(res.status).toBe(409);
+  });
+
+  it('deletes an enquiry for good', async () => {
+    const lead = await db.lead.findFirstOrThrow({
+      where: { schoolId: school.id, phone: '9820000009' },
+    });
+
+    expect((await api.delete(`${BASE}/leads/${lead.id}`).set(auth(admin))).status).toBe(204);
+    expect(await db.lead.count({ where: { id: lead.id } })).toBe(0);
+  });
+
+  it('will not delete another school’s enquiry', async () => {
+    const theirs = await db.lead.findFirstOrThrow({ where: { schoolId: other.id } });
+    expect((await api.delete(`${BASE}/leads/${theirs.id}`).set(auth(admin))).status).toBe(404);
+    expect(await db.lead.count({ where: { id: theirs.id } })).toBe(1);
+  });
+
   it('will not show one school’s enquiry to another school', async () => {
     const lead = await db.lead.findFirstOrThrow({ where: { schoolId: other.id } });
     expect((await api.get(`${BASE}/leads/${lead.id}`).set(auth(admin))).status).toBe(404);

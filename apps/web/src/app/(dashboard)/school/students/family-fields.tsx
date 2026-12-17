@@ -156,17 +156,31 @@ function AccountOffer({ state, pending }: { state: FamilyState; pending: boolean
  * ask the same questions the same way. Field names for a new parent are
  * prefixed `parent.` so they cannot collide with the child's own.
  */
+/** What a family already told the school, to save the office typing it again. */
+export interface FamilyPrefill {
+  name?: string;
+  phone?: string;
+  email?: string;
+  address?: string;
+}
+
 export function FamilyFields({
   state,
   pending,
   exclude = [],
   defaultRelation = 'MOTHER',
+  prefill,
 }: {
   state: FamilyState;
   pending: boolean;
   /** Parent profiles already linked, left out of the search. */
   exclude?: string[];
   defaultRelation?: (typeof GUARDIAN_RELATIONS)[number];
+  /**
+   * Filled in from an admission enquiry. Absent everywhere else, so every
+   * other page that uses this form is unchanged.
+   */
+  prefill?: FamilyPrefill;
 }) {
   const [mode, setMode] = useState<'new' | 'existing'>('new');
 
@@ -214,7 +228,13 @@ export function FamilyFields({
       ) : (
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Name" required>
-            <Input name="parent.name" required maxLength={120} autoComplete="off" />
+            <Input
+              name="parent.name"
+              required
+              maxLength={120}
+              autoComplete="off"
+              defaultValue={prefill?.name}
+            />
           </Field>
           <Field label="Mobile" required hint="They sign in with this.">
             <Input
@@ -224,10 +244,17 @@ export function FamilyFields({
               maxLength={20}
               placeholder="+91…"
               autoComplete="off"
+              defaultValue={prefill?.phone}
             />
           </Field>
           <Field label="Email">
-            <Input name="parent.email" type="email" maxLength={254} autoComplete="off" />
+            <Input
+              name="parent.email"
+              type="email"
+              maxLength={254}
+              autoComplete="off"
+              defaultValue={prefill?.email}
+            />
           </Field>
           <Field
             label="Password"
@@ -245,7 +272,12 @@ export function FamilyFields({
             <Input name="parent.occupation" maxLength={120} />
           </Field>
           <Field label="Address">
-            <Input name="parent.address" maxLength={300} autoComplete="off" />
+            <Input
+              name="parent.address"
+              maxLength={300}
+              autoComplete="off"
+              defaultValue={prefill?.address}
+            />
           </Field>
         </div>
       )}

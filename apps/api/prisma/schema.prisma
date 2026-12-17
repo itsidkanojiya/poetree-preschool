@@ -962,6 +962,11 @@ model Lead {
   status        LeadStatus @default(INQUIRED)
   followUpNotes String?    @db.VarChar(500)
 
+  /// The day the office means to ring them back. A date, not a moment: the
+  /// portal has nothing that fires at a time, and an office works a call list
+  /// by the day anyway.
+  remindOn DateTime? @db.Date
+
   lastContactedAt DateTime?
   /// Set when the office admitted this family, for counting what the gate's QR
   /// code actually brought in.
@@ -975,6 +980,7 @@ model Lead {
 
   @@unique([schoolId, phone])
   @@index([schoolId, status])
+  @@index([schoolId, remindOn])
   @@map("leads")
 }
 

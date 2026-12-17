@@ -105,11 +105,21 @@ jobs:
           # from everywhere else. A host key does not change; fetching it on
           # every release bought nothing and cost the release.
           #
-          # VPS_HOST_KEY holds the known_hosts line. It is a PUBLIC key — the
-          # server hands it to anyone who connects — and it is a secret here
-          # only because it names the host, which is itself a secret.
+          # VPS_HOST_KEY holds the key ALONE — "ssh-ed25519 AAAA..." — with no
+          # host in front of it. The host is attached here, from VPS_HOST, so
+          # the entry always matches whatever this deploy connects to. Storing
+          # a whole known_hosts line instead would mean the secret had to be
+          # regenerated whenever the host or port changed, and a mismatch is
+          # invisible until a release fails: GitHub never shows a secret back,
+          # so nobody could check it against VPS_HOST by eye.
+          #
+          # The key is PUBLIC — the server hands it to anyone who connects.
           if [ -n "${VPS_HOST_KEY:-}" ]; then
-            printf '%s\n' "$VPS_HOST_KEY" > ~/.ssh/known_hosts
+            if [ "${VPS_PORT:-22}" = "22" ]; then
+              printf '%s %s\n' "$VPS_HOST" "$VPS_HOST_KEY" > ~/.ssh/known_hosts
+            else
+              printf '[%s]:%s %s\n' "$VPS_HOST" "${VPS_PORT}" "$VPS_HOST_KEY" > ~/.ssh/known_hosts
+            fi
             echo "Host key read from VPS_HOST_KEY; no network call needed."
           else
             # Not set yet: fall back to asking the box, as before. Six attempts

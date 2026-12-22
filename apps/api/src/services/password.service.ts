@@ -1,10 +1,19 @@
 import crypto from 'node:crypto';
-import type { ChangePasswordInput, PasswordResetResponse, Role } from '@poetree/shared';
+import type { Prisma } from '@prisma/client';
+import type {
+  ChangePasswordInput,
+  CompletePasswordResetInput,
+  PasswordResetResponse,
+  PasswordResetStarted,
+  Role,
+  StartPasswordResetInput,
+} from '@poetree/shared';
 import { prismaUnscoped } from '../db/prisma.js';
 import { ApiError } from '../lib/apiError.js';
 import { hashPassword, verifyPassword } from '../lib/password.js';
 import { getRequestContext } from '../context/requestContext.js';
-import { writeAuditLog } from './audit.service.js';
+import { writeAuditLog, writeAuditLogSafe } from './audit.service.js';
+import { sendChallenge, verifyChallenge } from './otp.service.js';
 import * as authService from './auth.service.js';
 import type { AuthTokens, RequestMeta } from './auth.service.js';
 
@@ -17,9 +26,30 @@ import type { AuthTokens, RequestMeta } from './auth.service.js';
  * an hour — and the password only lives until its first use anyway.
  */
 const WORDS = [
-  'apple', 'basket', 'candle', 'daisy', 'eagle', 'feather', 'garden', 'hazel',
-  'igloo', 'jasmine', 'kettle', 'ladder', 'mango', 'nutmeg', 'orange', 'pebble',
-  'quilt', 'ribbon', 'saffron', 'tulip', 'umbrella', 'violet', 'walnut', 'yellow',
+  'apple',
+  'basket',
+  'candle',
+  'daisy',
+  'eagle',
+  'feather',
+  'garden',
+  'hazel',
+  'igloo',
+  'jasmine',
+  'kettle',
+  'ladder',
+  'mango',
+  'nutmeg',
+  'orange',
+  'pebble',
+  'quilt',
+  'ribbon',
+  'saffron',
+  'tulip',
+  'umbrella',
+  'violet',
+  'walnut',
+  'yellow',
 ];
 
 /**
@@ -242,4 +272,161 @@ export async function changeOwnPassword(
   });
 
   return authService.issueTokensFor(userId, meta, getRequestContext()?.role);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Forgetting a password                                                      */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Finds the one account a phone number or email address signs in as.
+ *
+ * The same identifier may legitimately exist at two schools — a parent with
+ * children at a branch and its sibling — so an ambiguous one asks for the
+ * School ID rather than guessing, the way the deletion form does.
+ */
+async function accountForReset(identifier: string, schoolCode?: string) {
+  const looksLikeEmail = identifier.includes('@');
+  const where: Prisma.UserWhereInput = looksLikeEmail
+    ? { email: identifier.toLowerCase() }
+    : { phone: identifier };
+  where.deletedAt = null;
+  where.status = 'ACTIVE';
+  if (schoolCode) {
+    where.school = { code: schoolCode };
+  }
+
+  const matches = await prismaUnscoped.user.findMany({
+    where,
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      role: true,
+      schoolId: true,
+      school: { select: { code: true } },
+    },
+    take: 5,
+  });
+
+  if (matches.length === 0) {
+    throw ApiError.notFound(
+      'No account signs in with that number or address. Check it, or ask the school office.',
+    );
+  }
+  if (matches.length > 1) {
+    throw ApiError.conflict('That signs in at more than one school. Enter your School ID too.', {
+      schoolCodes: matches.map((m) => m.school?.code).filter(Boolean),
+    });
+  }
+  return matches[0]!;
+}
+
+/** "aarav@gmail.com" → "a***v@gmail.com": recognisable, not learnable. */
+function maskEmail(email: string): string {
+  const [name, domain] = email.split('@');
+  if (!name || !domain) return '***';
+  const head = name.slice(0, 1);
+  const tail = name.length > 1 ? name.slice(-1) : '';
+  return `${head}***${tail}@${domain}`;
+}
+
+/**
+ * A code to the address on the account, so somebody who has forgotten their
+ * password can set a new one without ringing the school.
+ *
+ * Email only. A code to a phone needs an SMS account the school may not have
+ * bought, and a reset that silently sends nothing is worse than one that says
+ * plainly to ask the office — which is what an account with no address on it
+ * is told.
+ */
+export async function startPasswordReset(
+  input: StartPasswordResetInput,
+): Promise<PasswordResetStarted> {
+  const account = await accountForReset(input.identifier, input.schoolCode);
+
+  if (!account.email) {
+    throw ApiError.badRequest(
+      'There is no email address on this account, so a code cannot be sent. ' +
+        'Ask the school office to set a new password for you.',
+    );
+  }
+  if (!account.schoolId) {
+    throw ApiError.badRequest('Ask the school office to set a new password for you.');
+  }
+
+  const sent = await sendChallenge(account.schoolId, 'EMAIL', account.email);
+
+  writeAuditLogSafe({
+    action: 'PASSWORD_RESET_REQUESTED',
+    entity: 'User',
+    entityId: account.id,
+    schoolId: account.schoolId,
+    metadata: { role: account.role },
+  });
+
+  return {
+    challengeId: sent.challengeId,
+    sentTo: maskEmail(account.email),
+    codeLength: sent.codeLength,
+    delivered: sent.delivered,
+  };
+}
+
+/**
+ * The code typed back, and the new password with it.
+ *
+ * Every other session goes: a password is reset precisely because somebody
+ * else may know the old one, and leaving their phone signed in would make the
+ * reset pointless.
+ */
+export async function completePasswordReset(
+  input: CompletePasswordResetInput,
+): Promise<{ done: true }> {
+  const account = await accountForReset(input.identifier, input.schoolCode);
+  if (!account.email || !account.schoolId) {
+    throw ApiError.badRequest('Ask the school office to set a new password for you.');
+  }
+
+  // Throws on a wrong or expired code, and counts the attempt.
+  await verifyChallenge(account.schoolId, input.challengeId, input.code);
+
+  // The code proves whoever holds that inbox. Tying it to this account's own
+  // address stops a code proved for one person being spent on another.
+  const challenge = await prismaUnscoped.otpChallenge.findFirst({
+    where: { id: input.challengeId, schoolId: account.schoolId },
+    select: { destination: true, usedAt: true },
+  });
+  if (!challenge || challenge.usedAt) {
+    throw ApiError.badRequest('That code is not right, or it has expired. Ask for a new one.');
+  }
+  if (challenge.destination.toLowerCase() !== account.email.toLowerCase()) {
+    throw ApiError.badRequest('That code was not sent for this account.');
+  }
+
+  await prismaUnscoped.$transaction(async (tx) => {
+    await tx.otpChallenge.update({
+      where: { id: input.challengeId },
+      data: { usedAt: new Date() },
+    });
+    await tx.user.update({
+      where: { id: account.id },
+      data: { passwordHash: await hashPassword(input.password), mustChangePassword: false },
+    });
+    await tx.refreshToken.updateMany({
+      where: { userId: account.id, revokedAt: null },
+      data: { revokedAt: new Date(), revokedBy: 'PASSWORD_RESET' },
+    });
+  });
+
+  await writeAuditLog({
+    action: 'PASSWORD_RESET',
+    entity: 'User',
+    entityId: account.id,
+    schoolId: account.schoolId,
+    // Nobody signed in did this, so there is no actor: the code is the proof.
+    after: { role: account.role, byCode: true },
+  });
+
+  return { done: true };
 }

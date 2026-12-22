@@ -18,7 +18,14 @@ const PATHNAME_HEADER = 'x-pathname';
  * Play requires both to open for anyone — a family who has uninstalled the app
  * has no session to bring.
  */
-const PUBLIC_PATHS = new Set(['/login', '/blocked', '/privacy', '/delete-account']);
+const PUBLIC_PATHS = new Set([
+  '/login',
+  '/blocked',
+  '/privacy',
+  '/delete-account',
+  // Somebody who cannot sign in cannot be asked to sign in first.
+  '/forgot-password',
+]);
 
 /**
  * The admission enquiry form, one path per school: `/enquire/<school code>`.

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import Image from 'next/image';
 import { LoginForm } from './login-form';
 
@@ -105,6 +106,15 @@ export default async function LoginPage({
           </div>
 
           <LoginForm notice={reason ? NOTICES[reason] : undefined} />
+
+          <p className="mt-4 text-center text-sm">
+            <Link
+              href="/forgot-password"
+              className="font-medium text-navy-700 underline underline-offset-4 hover:text-navy-900"
+            >
+              Forgotten your password?
+            </Link>
+          </p>
 
           <p className="mt-8 rounded-xl bg-navy-50 px-4 py-3 text-center text-xs leading-relaxed text-navy-700">
             Teachers sign in here with their school email or phone. Parents use the Poetree Kids

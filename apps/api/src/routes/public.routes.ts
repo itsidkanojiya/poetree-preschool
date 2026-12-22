@@ -2,14 +2,18 @@ import { Router, type Request } from 'express';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import {
+  completePasswordResetSchema,
   createLeadSchema,
   deleteAccountSchema,
   sendOtpSchema,
   submitRegistrationSchema,
+  startPasswordResetSchema,
   verifyOtpSchema,
+  type CompletePasswordResetInput,
   type CreateLeadInput,
   type DeleteAccountInput,
   type SendOtpInput,
+  type StartPasswordResetInput,
   type SubmitRegistrationInput,
   type VerifyOtpInput,
 } from '@poetree/shared';
@@ -20,6 +24,7 @@ import { loginRateLimitKey } from './auth.routes.js';
 import * as accountDeletion from '../services/accountDeletion.service.js';
 import * as registrationService from '../services/registration.service.js';
 import * as leadService from '../services/lead.service.js';
+import * as passwordService from '../services/password.service.js';
 import * as otpService from '../services/otp.service.js';
 import { prismaUnscoped } from '../db/prisma.js';
 import { ApiError } from '../lib/apiError.js';
@@ -249,9 +254,7 @@ const otpPerDestinationLimiter = rateLimit({
     return !otpService.isDelivered(channel === 'EMAIL' ? 'EMAIL' : 'PHONE');
   },
   keyGenerator: otpDestinationKey,
-  message: otpRateLimited(
-    'Too many codes sent to this number or address. Try again in an hour.',
-  ),
+  message: otpRateLimited('Too many codes sent to this number or address. Try again in an hour.'),
 });
 
 /**
@@ -424,5 +427,66 @@ publicRouter.post(
     // 202: the school has it, and nothing has happened yet. A 201 would say an
     // account was created, which is exactly what did not happen.
     res.status(202).json(await registrationService.submitRegistration(code, input));
+  }),
+);
+
+/**
+ * Setting a new password after forgetting the old one.
+ *
+ * A code to the address on the account — email only, because a code to a
+ * phone needs an SMS account the school may not have bought, and a reset that
+ * silently sends nothing is worse than one that says to ask the office.
+ *
+ * Keyed on the address being reset rather than the connection: a school's
+ * whole office shares one, and one person forgetting their password should
+ * not lock out the next.
+ */
+const resetPerAccountLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 5,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  skip: () => env.isTest,
+  keyGenerator: (req) => {
+    const raw = (req.body as { identifier?: unknown } | undefined)?.identifier;
+    return typeof raw === 'string' ? raw.trim().toLowerCase() : 'unknown';
+  },
+  message: {
+    error: {
+      code: 'RATE_LIMITED',
+      message: 'Too many attempts for that account. Try again in an hour.',
+    },
+  },
+});
+
+/** The spray guard: one connection working through many accounts. */
+const resetPerAddressLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 40,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  skip: () => env.isTest,
+  message: {
+    error: { code: 'RATE_LIMITED', message: 'Too many attempts. Try again in an hour.' },
+  },
+});
+
+publicRouter.post(
+  '/password-reset/start',
+  resetPerAddressLimiter,
+  resetPerAccountLimiter,
+  validate({ body: startPasswordResetSchema }),
+  asyncHandler(async (req: Request, res) => {
+    res.json(await passwordService.startPasswordReset(body<StartPasswordResetInput>(req)));
+  }),
+);
+
+publicRouter.post(
+  '/password-reset/complete',
+  resetPerAddressLimiter,
+  resetPerAccountLimiter,
+  validate({ body: completePasswordResetSchema }),
+  asyncHandler(async (req: Request, res) => {
+    res.json(await passwordService.completePasswordReset(body<CompletePasswordResetInput>(req)));
   }),
 );

@@ -1,232 +1,155 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import {
   isDatabaseReachable,
   resetDatabase,
   seedBaseline,
   seedSchool,
   TEST_PASSWORD,
-  type Baseline,
   type TestSchool,
 } from '../helpers/db.js';
-import { api, auth, BASE, login, type Session } from '../helpers/api.js';
-import { disconnectPrisma, prismaUnscoped } from '../../src/db/prisma.js';
+import { api, BASE, login } from '../helpers/api.js';
+import { prismaUnscoped as db } from '../../src/db/prisma.js';
 
 const dbUp = await isDatabaseReachable();
 
-const NEW_PASSWORD = 'Chosen-by-me-2026';
+/**
+ * Setting a new password after forgetting the old one.
+ *
+ * A code to the address on the account. No office, no ticket — but email
+ * only: a code to a phone needs an SMS account the school may not have, and
+ * an account with no address is told to ask the office rather than being sent
+ * nothing at all.
+ */
+describe.skipIf(!dbUp)('forgetting a password', () => {
+  let school: TestSchool;
+  let other: TestSchool;
 
-describe.skipIf(!dbUp)('password reset', () => {
-  let baseline: Baseline;
-  let schoolA: TestSchool;
-  let schoolB: TestSchool;
-  let adminA: Session;
-  let teacherA: Session;
+  const start = (body: Record<string, unknown>) =>
+    api.post(`${BASE}/public/password-reset/start`).send(body);
+  const complete = (body: Record<string, unknown>) =>
+    api.post(`${BASE}/public/password-reset/complete`).send(body);
+
+  /** The static provider answers 1234 to everybody; that is what it is for. */
+  const CODE = '1234';
+  const NEW_PASSWORD = 'Brandnew@2027';
 
   beforeAll(async () => {
     await resetDatabase();
-    baseline = await seedBaseline();
-    schoolA = await seedSchool(baseline, 'alpha', 'Alpha Preschool');
-    schoolB = await seedSchool(baseline, 'beta', 'Beta Preschool');
-
-    adminA = await login(schoolA.adminEmail);
-    teacherA = await login(schoolA.teacherEmail);
+    const baseline = await seedBaseline();
+    school = await seedSchool(baseline, 'alpha', 'Alpha Preschool');
+    other = await seedSchool(baseline, 'beta', 'Beta Preschool');
   });
 
-  afterAll(async () => {
-    await disconnectPrisma();
+  it('sends a code to the address on the account, masked in the reply', async () => {
+    const res = await start({ identifier: school.teacherEmail });
+
+    expect(res.status).toBe(200);
+    expect(res.body.challengeId).toBeTruthy();
+    expect(res.body.sentTo).toMatch(/\*\*\*/);
+    // The whole address is never handed back to whoever asked.
+    expect(res.body.sentTo).not.toBe(school.teacherEmail);
   });
 
-  it('hands the office a temporary password and ends the family’s sessions', async () => {
-    // The parent is signed in on a phone before any of this happens.
-    const before = await login(schoolA.parentPhone);
-    const parentId = await parentUserId(schoolA);
-
-    const reset = await api
-      .post(`${BASE}/parents/${parentId}/reset-password`)
-      .set(auth(adminA));
-
-    expect(reset.status).toBe(200);
-    expect(reset.body.temporaryPassword).toMatch(/^[A-Z][a-z]+-[a-z]+-\d{4}$/);
-
-    // The old session cannot be renewed. This is the point of a reset: it is
-    // what an office does when a phone has been lost.
-    const renew = await api
-      .post(`${BASE}/auth/refresh`)
-      .send({ refreshToken: before.refreshToken });
-    expect(renew.status).toBe(401);
-
-    // The old password is gone, the temporary one works.
-    const stale = await api
-      .post(`${BASE}/auth/login`)
-      .send({ identifier: schoolA.parentPhone, password: TEST_PASSWORD });
-    expect(stale.status).toBe(401);
-
-    const fresh = await api
-      .post(`${BASE}/auth/login`)
-      .send({ identifier: schoolA.parentPhone, password: reset.body.temporaryPassword });
-    expect(fresh.status).toBe(200);
-    expect(fresh.body.user.mustChangePassword).toBe(true);
-  });
-
-  it('refuses to let a temporary password be used for anything else', async () => {
-    const parentId = await parentUserId(schoolA);
-    const reset = await api.post(`${BASE}/parents/${parentId}/reset-password`).set(auth(adminA));
-
-    const session = await api
-      .post(`${BASE}/auth/login`)
-      .send({ identifier: schoolA.parentPhone, password: reset.body.temporaryPassword });
-    const token = session.body.accessToken as string;
-
-    // Somebody at the desk may have heard it read out, so it is not a session.
-    const children = await api
-      .get(`${BASE}/me/children`)
-      .set('authorization', `Bearer ${token}`);
-    expect(children.status).toBe(403);
-    expect(children.body.error.code).toBe('PASSWORD_CHANGE_REQUIRED');
-
-    // But the two screens they need still answer.
-    const me = await api.get(`${BASE}/auth/me`).set('authorization', `Bearer ${token}`);
-    expect(me.status).toBe(200);
-
-    const changed = await api
-      .post(`${BASE}/auth/change-password`)
-      .set('authorization', `Bearer ${token}`)
-      .send({ currentPassword: reset.body.temporaryPassword, newPassword: NEW_PASSWORD });
-    expect(changed.status).toBe(200);
-
-    // Fresh tokens come back, or the reward for doing the right thing would be
-    // the sign-in screen: the change revokes every session including this one.
-    expect(changed.body.accessToken).toBeTruthy();
-    const after = await api
-      .get(`${BASE}/me/children`)
-      .set('authorization', `Bearer ${changed.body.accessToken}`);
-    expect(after.status).toBe(200);
-  });
-
-  it('will not reset somebody at another school', async () => {
-    const parentId = await parentUserId(schoolB);
-
-    const response = await api
-      .post(`${BASE}/parents/${parentId}/reset-password`)
-      .set(auth(adminA));
-
-    // Missing, not forbidden — a 403 would confirm the account exists.
-    expect(response.status).toBe(404);
-  });
-
-  it('will not let a teacher reset anyone', async () => {
-    const parentId = await parentUserId(schoolA);
-
-    const response = await api
-      .post(`${BASE}/parents/${parentId}/reset-password`)
-      .set(auth(teacherA));
-
-    expect(response.status).toBe(403);
-  });
-
-  it('will not let an admin reset another admin, or themselves', async () => {
-    const admin = await prismaUnscoped.user.findFirst({
-      where: { schoolId: schoolA.id, role: 'SCHOOL_ADMIN' },
-      select: { id: true },
+  it('sets the new password, and it signs in', async () => {
+    const started = await start({ identifier: school.teacherEmail });
+    const res = await complete({
+      identifier: school.teacherEmail,
+      challengeId: started.body.challengeId,
+      code: CODE,
+      password: NEW_PASSWORD,
+      confirmPassword: NEW_PASSWORD,
     });
 
-    // A school admin's own reset belongs to the publication, not to the school
-    // — otherwise two admins could lock each other out in a disagreement.
-    const other = await api
-      .post(`${BASE}/teachers/${admin!.id}/reset-password`)
-      .set(auth(adminA));
-    expect([403, 404]).toContain(other.status);
+    expect(res.status).toBe(200);
+    await expect(login(school.teacherEmail, NEW_PASSWORD)).resolves.toBeTruthy();
   });
 
-  it('records who did it', async () => {
-    const parentId = await parentUserId(schoolA);
-    await api.post(`${BASE}/parents/${parentId}/reset-password`).set(auth(adminA));
+  it('ends every session that was already signed in', async () => {
+    const teacher = await db.user.findFirstOrThrow({ where: { email: school.teacherEmail } });
+    await login(school.teacherEmail, NEW_PASSWORD);
+    expect(
+      await db.refreshToken.count({ where: { userId: teacher.id, revokedAt: null } }),
+    ).toBeGreaterThan(0);
 
-    const entry = await prismaUnscoped.auditLog.findFirst({
-      where: { action: 'PASSWORD_RESET', entityId: parentId },
-      orderBy: { createdAt: 'desc' },
+    const started = await start({ identifier: school.teacherEmail });
+    await complete({
+      identifier: school.teacherEmail,
+      challengeId: started.body.challengeId,
+      code: CODE,
+      password: TEST_PASSWORD,
+      confirmPassword: TEST_PASSWORD,
     });
 
-    // "Who set my password?" is asked months later, and the answer has to
-    // survive the person who did it leaving.
-    expect(entry).not.toBeNull();
-    expect(entry!.actorUserId).toBe(adminA.userId);
-  });
-  it('sets the password the office typed, and leaves it set', async () => {
-    // The school chose this over a generated one: the office types it, tells
-    // the teacher, and it stays until somebody changes it. No forced change at
-    // the next sign-in — which is the trade, and is why the audit log records
-    // that the office set it.
-    const chosen = 'Sunrise@2026';
-
-    const changed = await api
-      .post(`${BASE}/teachers/${schoolA.teacherId}/change-password`)
-      .set(auth(adminA))
-      .send({ newPassword: chosen });
-
-    expect(changed.status).toBe(200);
-
-    const signedIn = await api
-      .post(`${BASE}/auth/login`)
-      .send({ identifier: schoolA.teacherEmail, password: chosen });
-
-    expect(signedIn.status).toBe(200);
-    // Nothing stands between them and the app, unlike a reset.
-    expect(signedIn.body.user.mustChangePassword).not.toBe(true);
+    const live = await db.refreshToken.count({
+      where: { userId: teacher.id, revokedAt: null },
+    });
+    expect(live).toBe(0);
   });
 
-  it('signs the old devices out even though the office chose it', async () => {
-    // A password changed while a lost phone is still signed in is decorative.
-    //
-    // Set a known one first: earlier tests in this file have already reset this
-    // parent, so the seeded password is long gone and signing in with it would
-    // fail for a reason that has nothing to do with what is being tested.
-    const parentId = await parentUserId(schoolA);
-    await api
-      .post(`${BASE}/parents/${parentId}/change-password`)
-      .set(auth(adminA))
-      .send({ newPassword: 'Rainbow@11' });
+  it('refuses a wrong code and leaves the password alone', async () => {
+    const started = await start({ identifier: school.teacherEmail });
+    const res = await complete({
+      identifier: school.teacherEmail,
+      challengeId: started.body.challengeId,
+      code: '9999',
+      password: 'Wrongly@2027',
+      confirmPassword: 'Wrongly@2027',
+    });
 
-    const before = await login(schoolA.parentPhone, 'Rainbow@11');
-
-    await api
-      .post(`${BASE}/parents/${parentId}/change-password`)
-      .set(auth(adminA))
-      .send({ newPassword: 'Rainbow@77' });
-
-    const stale = await api
-      .post(`${BASE}/auth/refresh`)
-      .send({ refreshToken: before.refreshToken });
-
-    expect(stale.status).toBe(401);
+    expect(res.status).toBe(400);
+    await expect(login(school.teacherEmail, TEST_PASSWORD)).resolves.toBeTruthy();
   });
 
-  it('refuses a password too weak to be worth setting', async () => {
-    const weak = await api
-      .post(`${BASE}/teachers/${schoolA.teacherId}/change-password`)
-      .set(auth(adminA))
-      .send({ newPassword: 'abc' });
+  it('will not spend one account’s code on another account', async () => {
+    const started = await start({ identifier: school.teacherEmail });
+    const res = await complete({
+      identifier: school.adminEmail,
+      challengeId: started.body.challengeId,
+      code: CODE,
+      password: 'Sneaky@2027',
+      confirmPassword: 'Sneaky@2027',
+    });
 
-    expect(weak.status).toBe(400);
+    expect(res.status).toBe(400);
+    await expect(login(school.adminEmail, TEST_PASSWORD)).resolves.toBeTruthy();
   });
 
-  it('will not let one school change another school’s password', async () => {
-    // 404 rather than 403: the other answer would confirm the account exists.
-    const neighbour = await login(schoolB.adminEmail);
+  it('will not let one code be spent twice', async () => {
+    const started = await start({ identifier: school.teacherEmail });
+    const body = {
+      identifier: school.teacherEmail,
+      challengeId: started.body.challengeId,
+      code: CODE,
+      password: TEST_PASSWORD,
+      confirmPassword: TEST_PASSWORD,
+    };
+    expect((await complete(body)).status).toBe(200);
+    expect((await complete(body)).status).toBe(400);
+  });
 
-    const refused = await api
-      .post(`${BASE}/teachers/${schoolA.teacherId}/change-password`)
-      .set(auth(neighbour))
-      .send({ newPassword: 'Neighbour@11' });
+  it('says plainly when the account has no email to send to', async () => {
+    const parent = await db.user.findFirstOrThrow({ where: { phone: school.parentPhone } });
+    await db.user.update({ where: { id: parent.id }, data: { email: null } });
 
-    expect(refused.status).toBe(404);
+    const res = await start({ identifier: school.parentPhone });
+    expect(res.status).toBe(400);
+    expect(String(res.body.error.message)).toMatch(/office/i);
+  });
+
+  it('asks for the School ID when the same number signs in at two schools', async () => {
+    const parent = await db.user.findFirstOrThrow({ where: { phone: school.parentPhone } });
+    const twin = await db.user.findFirstOrThrow({ where: { phone: other.parentPhone } });
+    await db.user.update({ where: { id: twin.id }, data: { phone: parent.phone } });
+
+    const res = await start({ identifier: parent.phone! });
+    expect(res.status).toBe(409);
+    expect(res.body.error.details.schoolCodes).toEqual(
+      expect.arrayContaining([school.code, other.code]),
+    );
+  });
+
+  it('says so when nothing signs in with that', async () => {
+    const res = await start({ identifier: 'nobody@example.test' });
+    expect(res.status).toBe(404);
   });
 });
-
-async function parentUserId(school: TestSchool): Promise<string> {
-  const user = await prismaUnscoped.user.findFirst({
-    where: { schoolId: school.id, role: 'PARENT' },
-    select: { id: true },
-  });
-  return user!.id;
-}

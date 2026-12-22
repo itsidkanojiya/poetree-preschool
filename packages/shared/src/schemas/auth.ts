@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { ROLES } from '../enums.js';
 import type { OfficeModule } from '../officeModules.js';
-import { idSchema, passwordSchema } from './common.js';
+import { idSchema, passwordSchema, schoolCodeSchema } from './common.js';
 
 /**
  * Login accepts either an email address or a phone number in a single field —
@@ -205,3 +205,45 @@ export interface RefreshTokenPayload {
  */
 export const setPasswordSchema = z.object({ newPassword: passwordSchema });
 export type SetPasswordInput = z.infer<typeof setPasswordSchema>;
+
+/* -------------------------------------------------------------------------- */
+/* Forgetting a password                                                      */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Asking for a code, with the phone number or email address they sign in with.
+ *
+ * The School ID is only needed when the same identifier exists at more than
+ * one school, which the first reply says when it happens.
+ */
+export const startPasswordResetSchema = z.object({
+  identifier: z.string().trim().min(3).max(160),
+  schoolCode: schoolCodeSchema.optional(),
+});
+
+export const completePasswordResetSchema = z
+  .object({
+    identifier: z.string().trim().min(3).max(160),
+    schoolCode: schoolCodeSchema.optional(),
+    challengeId: idSchema,
+    code: z.string().trim().min(4).max(8),
+    password: passwordSchema,
+    confirmPassword: z.string(),
+  })
+  .refine((v) => v.password === v.confirmPassword, {
+    message: 'The two passwords do not match',
+    path: ['confirmPassword'],
+  });
+
+export type StartPasswordResetInput = z.infer<typeof startPasswordResetSchema>;
+export type CompletePasswordResetInput = z.infer<typeof completePasswordResetSchema>;
+
+export interface PasswordResetStarted {
+  challengeId: string;
+  /** "a***v@gmail.com" — enough to recognise, not enough to learn. */
+  sentTo: string;
+  /** How many digits the code has, so the screen draws one box per digit. */
+  codeLength: number;
+  /** False while no message is really sent and a fixed code stands in. */
+  delivered: boolean;
+}

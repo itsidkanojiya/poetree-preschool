@@ -7,6 +7,7 @@ import '../../core/config/branding.dart';
 import '../../core/widgets/kid_ui.dart';
 import '../../core/widgets/password_field.dart';
 import 'auth_controller.dart';
+import 'forgot_password_view.dart';
 
 /// Sign-in, at the school chosen on the School ID screen.
 ///
@@ -162,29 +163,15 @@ class _LoginViewState extends State<LoginView> {
 
                           // No self-service reset: parents sign in with a
                           // phone number and many have no email address on
-                          // file, and an SMS gateway is a bill for something
-                          // the office already does at the gate. So say
-                          // plainly who to ask.
+                          // A code to the address on the account, so a
+                          // family is not stuck until the office opens. An
+                          // account with no address still hears to ask them,
+                          // which is what the API answers.
                           Align(
                             alignment: Alignment.centerRight,
                             child: TextButton(
-                              onPressed: () => showDialog<void>(
-                                context: context,
-                                builder: (context) => AlertDialog(
-                                  title: const Text('Forgotten your password?'),
-                                  content: const Text(
-                                    'Ask the school office. They can set a new '
-                                    'one for you in a moment, and you choose '
-                                    'your own the next time you sign in.',
-                                  ),
-                                  actions: [
-                                    TextButton(
-                                      onPressed: () =>
-                                          Navigator.of(context).pop(),
-                                      child: const Text('Right you are'),
-                                    ),
-                                  ],
-                                ),
+                              onPressed: () => Get.to<void>(
+                                () => const ForgotPasswordView(),
                               ),
                               style: TextButton.styleFrom(
                                 foregroundColor: KidPalette.violet,

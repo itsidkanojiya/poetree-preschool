@@ -410,6 +410,7 @@ export const AUDIT_ACTIONS = [
   // Somebody else setting a password on your behalf is a different event from
   // you changing your own, and the one worth being able to look up later.
   'PASSWORD_RESET',
+  'PASSWORD_RESET_REQUESTED',
   'LOGIN_SUCCEEDED',
   'LOGIN_FAILED',
   // A parent closing their own account. The row keeps no personal details —

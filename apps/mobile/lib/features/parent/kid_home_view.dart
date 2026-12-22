@@ -102,14 +102,6 @@ class KidHome extends StatelessWidget {
           onTap: () => openParentPage(ParentPage.notices),
         ),
         _Feature(
-          label: 'Chats',
-          art: AppIcons.notifications,
-          color: const Color(0xFF7A5AF8),
-          note: chatUnread == 0 ? 'Talk to the school' : '$chatUnread new',
-          badge: chatUnread,
-          onTap: () => Get.toNamed<void>(AppRoutes.chats),
-        ),
-        _Feature(
           label: 'Gallery',
           art: AppIcons.gallery,
           color: const Color(0xFF2EC4A0),
@@ -124,6 +116,32 @@ class KidHome extends StatelessWidget {
               ? 'This month'
               : '${attendance.percentage}% present',
           onTap: () => openParentPage(ParentPage.attendance),
+        ),
+        // The last row. Fees and Games also keep their own cards below: the
+        // card says what is owed and shows the banner, which a tile this size
+        // cannot, so the tile is the way in and the card is the detail.
+        _Feature(
+          label: 'Fees',
+          art: AppIcons.fees,
+          color: const Color(0xFFEC4899),
+          note: due == 0 ? 'Paid' : '${_money.format(due / 100)} due',
+          onTap: () => openParentPage(ParentPage.fees),
+        ),
+        _Feature(
+          label: 'Chat',
+          art: AppIcons.notifications,
+          color: const Color(0xFF38BDF8),
+          note: chatUnread == 0 ? 'Talk to the school' : '$chatUnread new',
+          badge: chatUnread,
+          onTap: () => Get.toNamed<void>(AppRoutes.chats),
+        ),
+        _Feature(
+          label: 'Games',
+          art: AppIcons.game,
+          color: const Color(0xFF7B5CF0),
+          note: 'Play and learn',
+          onTap: () =>
+              openGames(studentId: selected.id, childName: selected.firstName),
         ),
       ];
 
@@ -448,32 +466,32 @@ class _FeatureCard extends StatelessWidget {
 
     return Squish(
       onTap: feature.onTap,
+      // The picture is the tile: a drawn, rounded, coloured square. The pale
+      // card this used to sit in would only have framed it, so the art is
+      // given the whole space and the shadow is the card's only survivor.
       child: Container(
-        padding: const EdgeInsets.fromLTRB(6, 10, 6, 10),
-        decoration: BoxDecoration(
-          color: isDark
-              ? feature.color.withValues(alpha: 0.16)
-              : Color.alphaBlend(
-                  feature.color.withValues(alpha: 0.1),
-                  colors.surface,
-                ),
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: feature.color.withValues(alpha: 0.22)),
-          boxShadow: [
-            BoxShadow(
-              color: feature.color.withValues(alpha: 0.12),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
+        padding: const EdgeInsets.fromLTRB(2, 2, 2, 8),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Stack(
               clipBehavior: Clip.none,
               children: [
-                ArtIcon(feature.art, size: 58),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(22),
+                    boxShadow: [
+                      BoxShadow(
+                        color: feature.color.withValues(
+                          alpha: isDark ? 0.0 : 0.22,
+                        ),
+                        blurRadius: 12,
+                        offset: const Offset(0, 5),
+                      ),
+                    ],
+                  ),
+                  child: ArtIcon(feature.art, size: 86),
+                ),
                 if (feature.badge > 0)
                   Positioned(
                     right: -6,

@@ -867,11 +867,7 @@ class FilmPlayerViewState extends State<FilmPlayerView>
         // The rest of the chapter, under its video: nothing waits for it.
         if (widget.chapterPage) ...[
           const SizedBox(height: 18),
-          ChapterExtras(
-            videos: widget.videos,
-            chapter: _chapter,
-            watchedNote: true,
-          ),
+          ChapterExtras(videos: widget.videos, chapter: _chapter),
         ],
       ],
     );

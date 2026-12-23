@@ -329,7 +329,7 @@ void main() {
         expect(find.byType(FilmPlayerView), findsOneWidget);
         expect(find.text('Watch the video'), findsNothing);
         // And nothing waits for it: the pages and activities are right below.
-        expect(find.text('Read the pages'), findsOneWidget);
+        expect(find.text('Open PDF'), findsOneWidget);
         expect(find.text('Circles'), findsOneWidget);
         expect(find.text('Squares'), findsOneWidget);
         expect(find.text('4 questions'), findsNWidgets(2));
@@ -346,8 +346,6 @@ void main() {
         watched: false,
         activities: [_activity('a1', 'Circles')],
       );
-      expect(find.text('Video watched'), findsNothing);
-
       tester
           .state<FilmPlayerViewState>(find.byType(FilmPlayerView))
           .hear('ended');
@@ -356,7 +354,6 @@ void main() {
       expect(videos.chapterById('c1')!.isWatched, isTrue);
       // Still the chapter, its activities in reach — no screen in between.
       expect(find.byType(FilmPlayerView), findsOneWidget);
-      expect(find.text('Video watched'), findsOneWidget);
       expect(find.text('Circles'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
@@ -380,7 +377,7 @@ void main() {
       );
 
       expect(find.textContaining('Watch the video'), findsNothing);
-      expect(find.text('Read the pages'), findsOneWidget);
+      expect(find.text('Open PDF'), findsOneWidget);
       expect(find.text('4 questions'), findsOneWidget);
     });
 
@@ -422,11 +419,10 @@ void main() {
       videos.places['a2'] = const SavedPlace(index: 2, correct: 1);
       await _settle(tester);
 
-      expect(find.text('Video watched'), findsOneWidget);
       expect(find.text('1 of 2 done'), findsOneWidget);
-      expect(find.text('Done · play again any time'), findsOneWidget);
-      expect(find.text('Carry on · question 3 of 4'), findsOneWidget);
-      expect(find.text('Chapter completed!'), findsNothing);
+      expect(find.text('Play again'), findsOneWidget);
+      expect(find.text('Question 3 of 4'), findsOneWidget);
+      expect(find.text('Continue'), findsOneWidget);
     });
 
     testWidgets('never holds a tracing page — tracing is a module of its own', (
@@ -475,12 +471,9 @@ void main() {
           _activity('a2', 'Squares'),
         ],
       );
-      expect(find.text('Chapter completed!'), findsNothing);
-
       videos.markActivityDone('a2');
       await _settle(tester);
       expect(find.text('2 of 2 done'), findsOneWidget);
-      expect(find.text('Chapter completed!'), findsOneWidget);
       expect(videos.isComplete(videos.chapterById('c1')!), isTrue);
     });
   });

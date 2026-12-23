@@ -312,8 +312,7 @@ void main() {
     // A chapter opens onto its video, its pages and its activities.
     await tester.tap(find.text('Leaves'));
     await _settle(tester);
-    expect(find.text('Video watched'), findsOneWidget);
-    expect(find.text('Read the pages'), findsOneWidget);
+    expect(find.text('Open PDF'), findsOneWidget);
     expect(find.text('Match the leaf'), findsOneWidget);
     expect(find.text('Match the shadow'), findsNothing);
     Get.back<void>();

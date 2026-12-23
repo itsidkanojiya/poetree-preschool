@@ -90,22 +90,14 @@ class FilmChapterView extends StatelessWidget {
   }
 }
 
-/// Everything in a chapter besides its video: its pages, whether it is
-/// finished, and its activities — under the video on a chapter that has one,
+/// Everything in a chapter besides its video: a button for its pages, and its
+/// activities, each with a button to start it — under the video on a chapter that has one,
 /// under the chapter's picture on one that has not.
 class ChapterExtras extends StatelessWidget {
-  const ChapterExtras({
-    required this.videos,
-    required this.chapter,
-    this.watchedNote = false,
-    super.key,
-  });
+  const ChapterExtras({required this.videos, required this.chapter, super.key});
 
   final FilmVideosController videos;
   final FilmChapter chapter;
-
-  /// Says so once the video above has been watched to the end.
-  final bool watchedNote;
 
   /// The chapter's pages, as printed.
   void _read() => Get.to<void>(
@@ -139,23 +131,19 @@ class ChapterExtras extends StatelessWidget {
       final now = videos.chapterById(chapter.id) ?? chapter;
       final activities = videos.activitiesOf(now.id);
       final done = videos.doneIn(now.id);
-      final complete = videos.isComplete(now);
       final loading = videos.activitiesLoading.value && activities.isEmpty;
       final problem = videos.activitiesError.value;
 
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (watchedNote && now.isWatched) ...[
-            const _WatchedNote(),
-            const SizedBox(height: 12),
-          ],
           if (now.hasPdf) ...[
-            _PagesTile(onTap: _read),
-            const SizedBox(height: 16),
-          ],
-          if (complete && activities.isNotEmpty) ...[
-            _ChapterComplete(withVideo: now.hasFilm),
+            _BigButton(
+              label: 'Open PDF',
+              icon: Icons.picture_as_pdf_rounded,
+              color: const Color(0xFF2B7FD6),
+              onTap: _read,
+            ),
             const SizedBox(height: 16),
           ],
           const SizedBox(height: 6),
@@ -188,40 +176,6 @@ class ChapterExtras extends StatelessWidget {
         ],
       );
     });
-  }
-}
-
-/// Under the video once it has been watched to the end.
-class _WatchedNote extends StatelessWidget {
-  const _WatchedNote();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: FilmColors.mint.withValues(alpha: 0.16),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.check_circle_rounded, color: Color(0xFF1FA383)),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              'Video watched',
-              style: Theme.of(
-                context,
-              ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
-            ),
-          ),
-          Text(
-            'Play to watch again',
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-        ],
-      ),
-    );
   }
 }
 
@@ -315,81 +269,35 @@ class _ChapterHeader extends StatelessWidget {
   }
 }
 
-/// The chapter's pages, as printed: one bright row, easy for a small thumb.
-class _PagesTile extends StatelessWidget {
-  const _PagesTile({required this.onTap});
+/// The one kind of button on this page: a word, a picture, the full width.
+class _BigButton extends StatelessWidget {
+  const _BigButton({
+    required this.label,
+    required this.icon,
+    required this.color,
+    required this.onTap,
+  });
 
+  final String label;
+  final IconData icon;
+  final Color color;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      container: true,
-      button: true,
-      label: 'Read the pages. The chapter as printed',
-      excludeSemantics: true,
-      child: Material(
-        borderRadius: BorderRadius.circular(22),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Ink(
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                colors: [FilmColors.sky, Color(0xFF2B7FD6)],
-              ),
-            ),
-            padding: const EdgeInsets.fromLTRB(14, 14, 16, 14),
-            child: Row(
-              children: [
-                Container(
-                  width: 52,
-                  height: 52,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.25),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.menu_book_rounded,
-                    color: Colors.white,
-                    size: 30,
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Read the pages',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 17,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      Text(
-                        'The chapter as printed',
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.92),
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const Icon(
-                  Icons.chevron_right_rounded,
-                  color: Colors.white,
-                  size: 30,
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => FilledButton.icon(
+    onPressed: onTap,
+    style: FilledButton.styleFrom(
+      backgroundColor: color,
+      foregroundColor: Colors.white,
+      minimumSize: const Size.fromHeight(50),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      textStyle: Theme.of(
+        context,
+      ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+    ),
+    icon: Icon(icon, size: 26),
+    label: Text(label),
+  );
 }
 
 class _SectionTitle extends StatelessWidget {
@@ -449,10 +357,10 @@ class _ActivityTile extends StatelessWidget {
     final inProgress = !activity.isDone && saved != null && saved.index > 0;
 
     final (status, statusColour) = activity.isDone
-        ? ('Done · play again any time', palette.lift(const Color(0xFF15803D)))
+        ? ('Done', palette.lift(const Color(0xFF15803D)))
         : inProgress
         ? (
-            'Carry on · ${content.isScored ? 'question' : 'card'} ${saved.index + 1} of ${content.itemCount}',
+            '${content.isScored ? 'Question' : 'Card'} ${saved.index + 1} of ${content.itemCount}',
             palette.lift(const Color(0xFFB45309)),
           )
         : (
@@ -462,10 +370,17 @@ class _ActivityTile extends StatelessWidget {
             tone.inkIn(palette),
           );
 
+    final action = activity.isDone
+        ? 'Play again'
+        : inProgress
+        ? 'Continue'
+        : 'Start';
+
     return Semantics(
       container: true,
       button: true,
-      label: 'Activity $number, ${activity.title}, $status',
+      onTap: onTap,
+      label: '$action. Activity $number, ${activity.title}, $status',
       excludeSemantics: true,
       child: Material(
         color: tone.washIn(palette),
@@ -475,124 +390,75 @@ class _ActivityTile extends StatelessWidget {
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.all(14),
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Container(
-                  width: 56,
-                  height: 56,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(
-                      alpha: palette.dark ? 0.08 : 0.75,
+                Row(
+                  children: [
+                    Container(
+                      width: 56,
+                      height: 56,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(
+                          alpha: palette.dark ? 0.08 : 0.75,
+                        ),
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                      alignment: Alignment.center,
+                      child: KidIcon(
+                        glyphForActivity(activity.type),
+                        size: 30,
+                        color: tone.inkIn(palette),
+                      ),
                     ),
-                    borderRadius: BorderRadius.circular(18),
-                  ),
-                  alignment: Alignment.center,
-                  child: KidIcon(
-                    glyphForActivity(activity.type),
-                    size: 30,
-                    color: tone.inkIn(palette),
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Activity $number',
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: tone.deepIn(palette),
-                          fontWeight: FontWeight.w700,
-                        ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            activity.title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w800,
+                              color: tone.deepIn(palette),
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            status,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: statusColour,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
                       ),
-                      Text(
-                        activity.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w800,
-                          color: tone.deepIn(palette),
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        status,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: statusColour,
-                          fontWeight: FontWeight.w700,
-                        ),
+                    ),
+                    if (activity.isDone) ...[
+                      const SizedBox(width: 8),
+                      const Icon(
+                        Icons.check_circle_rounded,
+                        color: FilmColors.mint,
+                        size: 30,
                       ),
                     ],
-                  ),
+                  ],
                 ),
-                const SizedBox(width: 8),
-                Icon(
-                  activity.isDone
-                      ? Icons.check_circle_rounded
-                      : Icons.play_circle_fill_rounded,
-                  color: activity.isDone
-                      ? FilmColors.mint
-                      : tone.inkIn(palette),
-                  size: 34,
+                const SizedBox(height: 12),
+                _BigButton(
+                  label: action,
+                  icon: activity.isDone
+                      ? Icons.replay_rounded
+                      : Icons.play_arrow_rounded,
+                  color: const Color(0xFF1E7B34),
+                  onTap: onTap,
                 ),
               ],
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// Every activity done: the chapter is finished.
-class _ChapterComplete extends StatelessWidget {
-  const _ChapterComplete({required this.withVideo});
-
-  /// Whether there was a video to watch as well.
-  final bool withVideo;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = KidSkyPalette.of(context);
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: palette.dark
-              ? [palette.wash(FilmColors.sun), palette.wash(FilmColors.mint)]
-              : const [Color(0xFFFFF4D6), Color(0xFFE6FBF4)],
-        ),
-        borderRadius: BorderRadius.circular(22),
-      ),
-      child: Row(
-        children: [
-          const Icon(
-            Icons.emoji_events_rounded,
-            color: FilmColors.sun,
-            size: 44,
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Chapter completed!',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                    color: palette.lift(const Color(0xFF15803D)),
-                  ),
-                ),
-                Text(
-                  withVideo
-                      ? 'The video and every activity are done. Well done!'
-                      : 'Every activity is done. Well done!',
-                ),
-              ],
-            ),
-          ),
-        ],
       ),
     );
   }

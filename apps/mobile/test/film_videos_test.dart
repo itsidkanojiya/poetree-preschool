@@ -141,8 +141,7 @@ void main() {
 
     // The chapter opens on its video, with the rest right under it.
     expect(find.byType(FilmPlayerView), findsOneWidget);
-    expect(find.text('Video watched'), findsOneWidget);
-    expect(find.text('Read the pages'), findsOneWidget);
+    expect(find.text('Open PDF'), findsOneWidget);
     expect(find.text('Circles'), findsOneWidget);
   });
 }

@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   isDatabaseReachable,
   resetDatabase,
@@ -28,6 +28,21 @@ async function rowsOf(schoolId: string): Promise<Record<string, number>> {
     counts[name] = Number(row?.n ?? 0);
   }
   return counts;
+}
+
+/**
+ * Waits until a school has this many sign-ins on record. They are written
+ * without holding up the sign-in, so one could otherwise land between two
+ * counts of the rows.
+ */
+async function signInsRecorded(schoolId: string, count: number): Promise<void> {
+  await vi.waitFor(
+    async () =>
+      expect(
+        await prismaUnscoped.auditLog.count({ where: { schoolId, action: 'LOGIN_SUCCEEDED' } }),
+      ).toBe(count),
+    { timeout: 10_000, interval: 50 },
+  );
 }
 
 /**
@@ -68,6 +83,7 @@ describe.skipIf(!dbUp)('deleting a school', () => {
     expect(family.status).toBe(201);
     await login(alpha.teacherEmail);
     await login(alpha.parentPhone);
+    await signInsRecorded(alpha.id, 3);
   });
 
   afterAll(async () => {
@@ -87,6 +103,7 @@ describe.skipIf(!dbUp)('deleting a school', () => {
 
   it('is the publisher’s alone', async () => {
     const admin = await login(alpha.adminEmail);
+    await signInsRecorded(alpha.id, 4);
     const response = await api
       .delete(`${BASE}/publication/schools/${alpha.id}`)
       .set(auth(admin))

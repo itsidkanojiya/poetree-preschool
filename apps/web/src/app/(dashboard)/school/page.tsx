@@ -36,7 +36,13 @@ interface Overview {
   feesByMonth: Array<{ month: string; collectedInPaise: number }>;
   attendanceToday: { present: number; absent: number; marked: number; enrolled: number };
   classSizes: Array<{ classroomId: string; label: string; count: number }>;
-  attention: { registrations: number; payments: number; overdue: number; enquiries: number };
+  attention: {
+    registrations: number;
+    payments: number;
+    overdue: number;
+    enquiries: number;
+    staffRequests: number;
+  };
   birthdays: { today: Birthday[]; soon: Birthday[] };
   announcements: Array<{ id: string; title: string; publishAt: string }>;
 }
@@ -172,7 +178,8 @@ export default async function SchoolOverviewPage() {
   const collectedShare =
     fees.billedInPaise > 0 ? Math.min(1, fees.collectedInPaise / fees.billedInPaise) : 0;
   const waiting =
-    attention.registrations + attention.payments + attention.overdue + attention.enquiries;
+    attention.registrations + attention.payments + attention.overdue + attention.enquiries +
+    attention.staffRequests;
   const isNew = overview.students === 0;
 
   const quickLinks = [
@@ -289,6 +296,12 @@ export default async function SchoolOverviewPage() {
                 label: attention.enquiries === 1 ? 'enquiry to ring' : 'enquiries to ring',
                 href: '/school/leads?due=1',
                 icon: <IconUserPlus size={18} />,
+              },
+              {
+                count: attention.staffRequests,
+                label: attention.staffRequests === 1 ? 'staff request' : 'staff requests',
+                href: '/school/staff-leave',
+                icon: <IconTeacher size={18} />,
               },
             ]
               .filter((item) => item.count > 0)

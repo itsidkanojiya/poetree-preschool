@@ -222,6 +222,15 @@ async function eraseAccount(
     await tx.classroomTeacher.deleteMany({ where: { userId } });
     await tx.timetableEntry.updateMany({ where: { teacherId: userId }, data: { teacherId: null } });
     await tx.teacherProfile.deleteMany({ where: { userId } });
+    // The days they worked stay with the school; where they stood, and why
+    // they were away, do not.
+    await tx.staffPunch.updateMany({ where: { userId }, data: { latitude: 0, longitude: 0 } });
+    await tx.staffDayMark.updateMany({ where: { userId }, data: { note: '' } });
+    await tx.staffCorrection.updateMany({
+      where: { userId },
+      data: { reason: '', decisionNote: null },
+    });
+    await tx.staffLeave.updateMany({ where: { userId }, data: { reason: '', decisionNote: null } });
 
     await redactAuditTrail(tx, {
       entityIds: [userId, ...(profile ? [profile.id] : []), ...registrationIds],

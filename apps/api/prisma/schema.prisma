@@ -596,6 +596,12 @@ model School {
   certificateAwards        CertificateAward[]
   tracingProgress          TracingProgress[]
   gameSessions             GameSession[]
+  staffSettings            StaffSettings?
+  staffPunches             StaffPunch[]
+  staffDayMarks            StaffDayMark[]
+  staffCorrections         StaffCorrection[]
+  leaveTypes               LeaveType[]
+  staffLeaves              StaffLeave[]
 
   @@index([publicationId])
   @@index([organisationId])
@@ -735,45 +741,53 @@ model User {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  school                   School?              @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  organisation             Organisation?        @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  school                   School?                  @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  organisation             Organisation?            @relation(fields: [organisationId], references: [id], onDelete: Cascade)
   teacherProfile           TeacherProfile?
   parentProfile            ParentProfile?
   refreshTokens            RefreshToken[]
-  auditLogs                AuditLog[]           @relation("AuditActor")
+  auditLogs                AuditLog[]               @relation("AuditActor")
   classroomAssignments     ClassroomTeacher[]
-  markedAttendance         AttendanceSession[]  @relation("AttendanceMarker")
-  correctedAttendance      AttendanceRecord[]   @relation("AttendanceUpdater")
-  authoredHomework         Homework[]           @relation("HomeworkAuthor")
-  reviewedSubmissions      HomeworkSubmission[] @relation("HomeworkReviewer")
-  authoredPosts            ClassroomPost[]      @relation("ClassroomPostAuthor")
-  authoredNotices          Notice[]             @relation("NoticeAuthor")
-  approvedConcessions      FeeConcession[]      @relation("ConcessionApprover")
-  recordedPayments         Payment[]            @relation("PaymentRecorder")
-  feePlansChosen           StudentFeePlan[]     @relation("FeePlanChooser")
-  paymentProofsSent        PaymentProof[]       @relation("PaymentProofSender")
-  paymentProofsReviewed    PaymentProof[]       @relation("PaymentProofReviewer")
-  feeFollowUpsLogged       FeeFollowUp[]        @relation("FeeFollowUpLogger")
-  timetableSlots           TimetableEntry[]     @relation("TimetableTeacher")
+  markedAttendance         AttendanceSession[]      @relation("AttendanceMarker")
+  correctedAttendance      AttendanceRecord[]       @relation("AttendanceUpdater")
+  authoredHomework         Homework[]               @relation("HomeworkAuthor")
+  reviewedSubmissions      HomeworkSubmission[]     @relation("HomeworkReviewer")
+  authoredPosts            ClassroomPost[]          @relation("ClassroomPostAuthor")
+  authoredNotices          Notice[]                 @relation("NoticeAuthor")
+  approvedConcessions      FeeConcession[]          @relation("ConcessionApprover")
+  recordedPayments         Payment[]                @relation("PaymentRecorder")
+  feePlansChosen           StudentFeePlan[]         @relation("FeePlanChooser")
+  paymentProofsSent        PaymentProof[]           @relation("PaymentProofSender")
+  paymentProofsReviewed    PaymentProof[]           @relation("PaymentProofReviewer")
+  feeFollowUpsLogged       FeeFollowUp[]            @relation("FeeFollowUpLogger")
+  timetableSlots           TimetableEntry[]         @relation("TimetableTeacher")
   noticeReads              NoticeRead[]
-  uploadedFiles            FileObject[]         @relation("FileUploader")
+  uploadedFiles            FileObject[]             @relation("FileUploader")
   notifications            Notification[]
-  familyMessagesSent       FamilyMessage[]      @relation("FamilyMessageSender")
+  familyMessagesSent       FamilyMessage[]          @relation("FamilyMessageSender")
   familyMessagesReceived   FamilyMessageRecipient[]
-  chatStaffConversations   ChatConversation[]   @relation("ChatStaff")
-  chatParentConversations  ChatConversation[]   @relation("ChatParent")
-  chatMessagesSent         ChatMessage[]        @relation("ChatSender")
+  chatStaffConversations   ChatConversation[]       @relation("ChatStaff")
+  chatParentConversations  ChatConversation[]       @relation("ChatParent")
+  chatMessagesSent         ChatMessage[]            @relation("ChatSender")
   chatReadStates           ChatReadState[]
   deviceTokens             DeviceToken[]
-  suspendedSubscriptions   SchoolSubscription[] @relation("SubscriptionSuspender")
-  reactivatedSubscriptions SchoolSubscription[] @relation("SubscriptionReactivator")
-  reviewedRegistrations    ParentRegistration[] @relation("RegistrationReviewer")
-  childRequests            ParentRegistration[] @relation("RegistrationParentAccount")
-  galleryEventsCreated     GalleryEvent[]       @relation("GalleryEventCreator")
-  signatureFile            FileObject?          @relation("UserSignature", fields: [signatureFileId], references: [id], onDelete: SetNull)
-  reportCardsEntered       ReportCard[]         @relation("ReportCardEnteredBy")
-  reportCardsPublished     ReportCard[]         @relation("ReportCardPublishedBy")
-  certificatesCreated      Certificate[]        @relation("CertificateCreator")
+  suspendedSubscriptions   SchoolSubscription[]     @relation("SubscriptionSuspender")
+  reactivatedSubscriptions SchoolSubscription[]     @relation("SubscriptionReactivator")
+  reviewedRegistrations    ParentRegistration[]     @relation("RegistrationReviewer")
+  childRequests            ParentRegistration[]     @relation("RegistrationParentAccount")
+  galleryEventsCreated     GalleryEvent[]           @relation("GalleryEventCreator")
+  signatureFile            FileObject?              @relation("UserSignature", fields: [signatureFileId], references: [id], onDelete: SetNull)
+  reportCardsEntered       ReportCard[]             @relation("ReportCardEnteredBy")
+  reportCardsPublished     ReportCard[]             @relation("ReportCardPublishedBy")
+  certificatesCreated      Certificate[]            @relation("CertificateCreator")
+  staffReports             TeacherProfile[]         @relation("StaffReportsTo")
+  staffPunches             StaffPunch[]
+  staffDayMarks            StaffDayMark[]           @relation("StaffDayMarkSubject")
+  staffDaysMarked          StaffDayMark[]           @relation("StaffDayMarker")
+  staffCorrections         StaffCorrection[]        @relation("StaffCorrectionSubject")
+  staffCorrectionsDecided  StaffCorrection[]        @relation("StaffCorrectionDecider")
+  staffLeaves              StaffLeave[]             @relation("StaffLeaveSubject")
+  staffLeavesDecided       StaffLeave[]             @relation("StaffLeaveDecider")
 
   @@unique([scopeKey, email], name: "user_scope_email")
   @@unique([scopeKey, phone], name: "user_scope_phone")
@@ -799,11 +813,25 @@ model TeacherProfile {
   /// (`OFFICE_MODULES` in packages/shared): a list of keys. Null: none.
   officeModules Json?
 
+  /// The employment side of the same person. Kept here rather than in a table
+  /// of its own: the teaching staff are the staff, and a second record of one
+  /// person is two places to correct their name.
+  department            String?          @db.VarChar(80)
+  designation           String?          @db.VarChar(80)
+  employmentType        EmploymentType   @default(FULL_TIME)
+  employmentStatus      EmploymentStatus @default(ACTIVE)
+  experience            String?          @db.VarChar(300)
+  address               String?          @db.VarChar(300)
+  emergencyContactName  String?          @db.VarChar(120)
+  emergencyContactPhone String?          @db.VarChar(20)
+  reportsToId           String?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
-  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  user      User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  school    School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  reportsTo User?  @relation("StaffReportsTo", fields: [reportsToId], references: [id], onDelete: SetNull)
 
   @@unique([schoolId, employeeCode])
   @@index([schoolId])
@@ -3421,10 +3449,10 @@ model ChatConversation {
   lastMessageAt DateTime?
   createdAt     DateTime  @default(now())
 
-  school   School            @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  student  Student           @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  staff    User              @relation("ChatStaff", fields: [staffUserId], references: [id], onDelete: Cascade)
-  parent   User              @relation("ChatParent", fields: [parentUserId], references: [id], onDelete: Cascade)
+  school   School          @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  student  Student         @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  staff    User            @relation("ChatStaff", fields: [staffUserId], references: [id], onDelete: Cascade)
+  parent   User            @relation("ChatParent", fields: [parentUserId], references: [id], onDelete: Cascade)
   messages ChatMessage[]
   reads    ChatReadState[]
 
@@ -3470,4 +3498,207 @@ model ChatReadState {
   @@unique([conversationId, userId])
   @@index([schoolId, userId])
   @@map("chat_read_states")
+}
+
+// ---------------------------------------------------------------------------
+// Staff: attendance from their own phone, and leave
+//
+// A day's status is worked out when it is read — from the punches, an approved
+// leave, a holiday, or the office's own mark — and never stored, so approving
+// a leave or adding a holiday puts every day right without a job to do it.
+// ---------------------------------------------------------------------------
+
+enum EmploymentType {
+  FULL_TIME
+  PART_TIME
+  CONTRACT
+  INTERN
+}
+
+enum EmploymentStatus {
+  ACTIVE
+  PROBATION
+  NOTICE
+  RESIGNED
+  TERMINATED
+}
+
+enum StaffPunchKind {
+  IN
+  OUT
+}
+
+enum StaffMark {
+  PRESENT
+  HALF_DAY
+  ABSENT
+}
+
+enum StaffRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+/// Where the school is, and what counts as on time. One row a school.
+model StaffSettings {
+  id       String @id @default(cuid())
+  schoolId String @unique
+
+  latitude     Float
+  longitude    Float
+  /// How far from that point a phone may be and still count as at school.
+  radiusMetres Int   @default(200)
+
+  /// Minutes after midnight, on the school's own clock.
+  dayStartMinute Int  @default(540)
+  dayEndMinute   Int  @default(900)
+  /// Minutes past the start before an arrival is late.
+  graceMinutes   Int  @default(10)
+  /// Fewer minutes at school than this is half a day.
+  halfDayMinutes Int  @default(240)
+  /// Weekdays off, 0 = Sunday.
+  weeklyOff      Json
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@map("staff_settings")
+}
+
+/// One press of Check in or Check out — the refused ones too, so the office
+/// can see who was turned away, from how far, and answer them. The place is
+/// where the phone was at that press; nothing is recorded in between.
+model StaffPunch {
+  id       String @id @default(cuid())
+  schoolId String
+  userId   String
+
+  date DateTime       @db.Date
+  kind StaffPunchKind
+  at   DateTime       @default(now())
+
+  latitude       Float
+  longitude      Float
+  accuracyMetres Int
+  distanceMetres Int
+  /// The phone said its location was being faked. Flagged for a person to look
+  /// at, not refused: phones report it unevenly and some never do.
+  mockLocation   Boolean @default(false)
+
+  accepted      Boolean
+  refusedReason String? @db.VarChar(40)
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId, date])
+  @@index([userId, date])
+  @@map("staff_punches")
+}
+
+/// The office's word on a day, which outranks the punches.
+model StaffDayMark {
+  id       String @id @default(cuid())
+  schoolId String
+  userId   String
+
+  date       DateTime  @db.Date
+  mark       StaffMark
+  note       String    @db.VarChar(300)
+  markedById String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  school   School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  user     User   @relation("StaffDayMarkSubject", fields: [userId], references: [id], onDelete: Cascade)
+  markedBy User?  @relation("StaffDayMarker", fields: [markedById], references: [id], onDelete: SetNull)
+
+  @@unique([userId, date])
+  @@index([schoolId, date])
+  @@map("staff_day_marks")
+}
+
+/// A teacher asking for a day to be put right: a forgotten check-out, a phone
+/// that would not find itself.
+model StaffCorrection {
+  id       String @id @default(cuid())
+  schoolId String
+  userId   String
+
+  date   DateTime           @db.Date
+  mark   StaffMark
+  reason String             @db.VarChar(300)
+  status StaffRequestStatus @default(PENDING)
+
+  decidedById  String?
+  decidedAt    DateTime?
+  decisionNote String?   @db.VarChar(300)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  school    School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  user      User   @relation("StaffCorrectionSubject", fields: [userId], references: [id], onDelete: Cascade)
+  decidedBy User?  @relation("StaffCorrectionDecider", fields: [decidedById], references: [id], onDelete: SetNull)
+
+  @@index([schoolId, status])
+  @@index([userId, date])
+  @@map("staff_corrections")
+}
+
+model LeaveType {
+  id       String @id @default(cuid())
+  schoolId String
+
+  name        String  @db.VarChar(60)
+  /// Null: no yearly allowance, so each request is judged on its own.
+  daysPerYear Int?
+  paid        Boolean @default(true)
+  isActive    Boolean @default(true)
+  position    Int     @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  school School       @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  leaves StaffLeave[]
+
+  @@unique([schoolId, name])
+  @@map("leave_types")
+}
+
+model StaffLeave {
+  id          String @id @default(cuid())
+  schoolId    String
+  userId      String
+  leaveTypeId String
+
+  startDate DateTime           @db.Date
+  endDate   DateTime           @db.Date
+  /// Working days asked for, counted in halves so half a day is a whole number.
+  halfDays  Int
+  isHalfDay Boolean            @default(false)
+  reason    String             @db.VarChar(500)
+  status    StaffRequestStatus @default(PENDING)
+
+  decidedById  String?
+  decidedAt    DateTime?
+  decisionNote String?   @db.VarChar(300)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  school    School    @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  user      User      @relation("StaffLeaveSubject", fields: [userId], references: [id], onDelete: Cascade)
+  leaveType LeaveType @relation(fields: [leaveTypeId], references: [id], onDelete: Restrict)
+  decidedBy User?     @relation("StaffLeaveDecider", fields: [decidedById], references: [id], onDelete: SetNull)
+
+  @@index([schoolId, status])
+  @@index([userId, startDate])
+  @@map("staff_leaves")
 }

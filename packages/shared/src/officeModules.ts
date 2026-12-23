@@ -25,6 +25,8 @@ export const OFFICE_MODULES = [
   'notices',
   'gallery',
   'reports',
+  'staff',
+  'staff_leave',
 ] as const;
 
 export type OfficeModule = (typeof OFFICE_MODULES)[number];
@@ -99,6 +101,16 @@ export const OFFICE_MODULE_INFO: Record<
     // The Excel exports' download, which the Students page offers too.
     pages: ['/school/reports', '/school/exports'],
   },
+  staff: {
+    label: 'Staff records & attendance',
+    description: 'Staff details, who is in today, and the check-in rules. For HR.',
+    pages: ['/school/staff'],
+  },
+  staff_leave: {
+    label: 'Staff leave',
+    description: 'Say yes or no to leave and attendance corrections. For the principal.',
+    pages: ['/school/staff-leave'],
+  },
 };
 
 export const setOfficeModulesSchema = z.object({
@@ -169,6 +181,8 @@ const API_RULES: Array<{
   // The Students page exports its list too.
   { pattern: /^\/exports(\/|$)/, module: 'reports', readBy: ['students'] },
   { pattern: /^\/dashboard(\/|$)/, module: 'overview' },
+  { pattern: /^\/staff\/(leave|corrections)(\/|$)/, module: 'staff_leave' },
+  { pattern: /^\/staff(\/|$)/, module: 'staff' },
 ];
 
 /** Setting someone's password, or making an account from someone else's. */

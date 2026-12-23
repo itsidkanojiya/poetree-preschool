@@ -21,7 +21,7 @@ export const POLICY_OWNER = {
 };
 
 /** The date the policy text last changed. Change it with the text. */
-export const POLICY_UPDATED = '4 November 2026';
+export const POLICY_UPDATED = '23 December 2026';
 
 /** The contact details: the ones on record, and none that are not. */
 export function OwnerContact() {

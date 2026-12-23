@@ -62,6 +62,12 @@ export const PERMISSIONS = [
   'chat:manage',
   // Admission enquiries from the gate's QR code: the office works through them.
   'lead:manage',
+  // The staff as employees: records, attendance and the rules it follows; and,
+  // apart from it, saying yes or no to a leave or a correction.
+  'staff:manage',
+  'staff:approve',
+  // A teacher's own check-in, attendance and leave.
+  'staff:self',
   'timetable:read',
   'timetable:manage',
 
@@ -154,6 +160,8 @@ const SCHOOL_ADMIN: Permission[] = [
   'chat:send',
   'chat:manage',
   'lead:manage',
+  'staff:manage',
+  'staff:approve',
   'timetable:read',
   'timetable:manage',
   'notice:read',
@@ -176,6 +184,7 @@ const SCHOOL_ADMIN: Permission[] = [
  * to. See `assertTeacherOwnsClassroom` in the API.
  */
 const TEACHER: Permission[] = [
+  'staff:self',
   'chat:send',
   'student:read',
   'parent:read',

@@ -203,6 +203,77 @@ export const HOLIDAY_TYPES = ['HOLIDAY', 'VACATION', 'EVENT', 'WEEKLY_OFF'] as c
 export type HolidayType = (typeof HOLIDAY_TYPES)[number];
 
 /* -------------------------------------------------------------------------- */
+/* Staff                                                                      */
+/* -------------------------------------------------------------------------- */
+
+export const EMPLOYMENT_TYPES = ['FULL_TIME', 'PART_TIME', 'CONTRACT', 'INTERN'] as const;
+export type EmploymentType = (typeof EMPLOYMENT_TYPES)[number];
+
+export const EMPLOYMENT_TYPE_LABELS: Record<EmploymentType, string> = {
+  FULL_TIME: 'Full time',
+  PART_TIME: 'Part time',
+  CONTRACT: 'Contract',
+  INTERN: 'Intern',
+};
+
+export const EMPLOYMENT_STATUSES = [
+  'ACTIVE',
+  'PROBATION',
+  'NOTICE',
+  'RESIGNED',
+  'TERMINATED',
+] as const;
+export type EmploymentStatus = (typeof EMPLOYMENT_STATUSES)[number];
+
+export const EMPLOYMENT_STATUS_LABELS: Record<EmploymentStatus, string> = {
+  ACTIVE: 'Active',
+  PROBATION: 'On probation',
+  NOTICE: 'Serving notice',
+  RESIGNED: 'Resigned',
+  TERMINATED: 'Terminated',
+};
+
+export const STAFF_PUNCH_KINDS = ['IN', 'OUT'] as const;
+export type StaffPunchKind = (typeof STAFF_PUNCH_KINDS)[number];
+
+/** Why a check-in was turned away. */
+export const STAFF_PUNCH_REFUSALS = ['TOO_FAR', 'UNSURE_LOCATION'] as const;
+export type StaffPunchRefusal = (typeof STAFF_PUNCH_REFUSALS)[number];
+
+/** What the office can mark a day as, by hand. */
+export const STAFF_MARKS = ['PRESENT', 'HALF_DAY', 'ABSENT'] as const;
+export type StaffMark = (typeof STAFF_MARKS)[number];
+
+export const STAFF_REQUEST_STATUSES = ['PENDING', 'APPROVED', 'REJECTED', 'CANCELLED'] as const;
+export type StaffRequestStatus = (typeof STAFF_REQUEST_STATUSES)[number];
+
+/** A staff member's day. NONE: not counted (the future, or before they joined). */
+export const STAFF_DAY_STATUSES = [
+  'PRESENT',
+  'HALF_DAY',
+  'ABSENT',
+  'ON_LEAVE',
+  'MISSING_CHECK_OUT',
+  'NOT_YET',
+  'HOLIDAY',
+  'WEEKLY_OFF',
+  'NONE',
+] as const;
+export type StaffDayStatus = (typeof STAFF_DAY_STATUSES)[number];
+
+export const STAFF_DAY_STATUS_LABELS: Record<StaffDayStatus, string> = {
+  PRESENT: 'Present',
+  HALF_DAY: 'Half day',
+  ABSENT: 'Absent',
+  ON_LEAVE: 'On leave',
+  MISSING_CHECK_OUT: 'No check-out',
+  NOT_YET: 'Not checked in yet',
+  HOLIDAY: 'Holiday',
+  WEEKLY_OFF: 'Weekly off',
+  NONE: '',
+};
+
+/* -------------------------------------------------------------------------- */
 /* ERP — cross-cutting                                                        */
 /* -------------------------------------------------------------------------- */
 
@@ -371,6 +442,17 @@ export const AUDIT_ACTIONS = [
   'LEAD_STATUS_UPDATED',
   'LEAD_UPDATED',
   'LEAD_DELETED',
+  'STAFF_RECORD_UPDATED',
+  'STAFF_SETTINGS_UPDATED',
+  'LEAVE_TYPE_SAVED',
+  'STAFF_CHECKED_IN',
+  'STAFF_CHECKED_OUT',
+  'STAFF_DAY_MARKED',
+  'STAFF_CORRECTION_ASKED',
+  'STAFF_CORRECTION_DECIDED',
+  'STAFF_LEAVE_ASKED',
+  'STAFF_LEAVE_CANCELLED',
+  'STAFF_LEAVE_DECIDED',
   'HOMEWORK_DELETED',
   'HOMEWORK_SUBMITTED',
   'NOTICE_PUBLISHED',

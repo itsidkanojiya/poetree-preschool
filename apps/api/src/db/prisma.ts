@@ -97,6 +97,13 @@ export const TENANT_MODELS = new Set<string>([
   // Which child has finished which activity, scored or not.
   'ActivityCompletion',
   'SchoolHoliday',
+  // The staff's own attendance and leave, and the rules they follow.
+  'StaffSettings',
+  'StaffPunch',
+  'StaffDayMark',
+  'StaffCorrection',
+  'LeaveType',
+  'StaffLeave',
   // Attendance
   'AttendanceSession',
   'AttendanceRecord',

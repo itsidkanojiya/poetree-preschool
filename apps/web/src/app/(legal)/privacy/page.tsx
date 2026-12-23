@@ -109,6 +109,12 @@ export default function PrivacyPolicyPage() {
               For teachers: their name, contact details, employee code, qualification, a signature
               image printed on report cards, and the attendance and homework they record.
             </li>
+            <li>
+              For teachers whose school uses staff attendance: their location when they press Check
+              in or Check out (see &ldquo;Teachers&rsquo; location&rdquo; below), leave they ask for
+              and the reason, and employment details the school records, such as job title, joining
+              date, home address and an emergency contact.
+            </li>
           </ul>
         </SubSection>
 
@@ -126,9 +132,22 @@ export default function PrivacyPolicyPage() {
           </ul>
         </SubSection>
 
+        <SubSection title="Teachers&rsquo; location">
+          <p>
+            A teacher can check in and out of work in the app. When they press the button, the phone
+            reads its location once, with their permission, to confirm they are at the school. The
+            app does not read location at any other time, in the background or while it is closed.
+            The school keeps the time, the place and the distance from the school, including tries
+            that were turned away, for as long as the teacher&rsquo;s account exists. If the account
+            is deleted, the places are erased and the days worked are kept. A teacher who does not
+            want to share their location can ask the office to mark their attendance.
+          </p>
+        </SubSection>
+
         <SubSection title="What we do not collect">
           <p>
-            The app does not ask for your location, contacts or microphone. It does not use the
+            The app never asks a parent for their location, or records a child&rsquo;s. It does not
+            ask for your contacts or microphone. It does not use the
             advertising ID, and it contains no advertising, analytics or tracking tools. Location
             details that phones store inside photos are removed when a photo is uploaded.
           </p>
@@ -141,6 +160,10 @@ export default function PrivacyPolicyPage() {
             <strong>Camera and photos</strong> — only when you choose to take or attach a photo.
             Photos are picked with Android&rsquo;s own photo picker, so the app does not get access
             to the rest of your gallery.
+          </li>
+          <li>
+            <strong>Location</strong> — teachers only, and only when they press Check in or Check
+            out.
           </li>
           <li>
             <strong>Notifications</strong> — to tell you about attendance, homework, notices, fees,

@@ -119,6 +119,15 @@ class TeacherHomeView extends GetView<RegisterController> {
             _TakeRegisterCard(
               onTap: () => Get.toNamed<void>(AppRoutes.register),
             ),
+            const SizedBox(height: 10),
+            _QuietRow(
+              icon: Icons.location_on_rounded,
+              tone: AppTheme.leaf,
+              toneSoft: AppTheme.leafSoft,
+              title: 'My attendance',
+              subtitle: 'Check in, check out, and ask for leave',
+              onTap: () => Get.toNamed<void>(AppRoutes.myWork),
+            ),
             const SizedBox(height: 22),
 
             Text('YOUR CLASSES', style: theme.textTheme.labelSmall),

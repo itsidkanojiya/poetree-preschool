@@ -30,6 +30,7 @@ import {
   IconTrace,
   IconGame,
   IconCloud,
+  IconClock,
 } from '@/components/icons';
 
 /**
@@ -125,6 +126,9 @@ const SCHOOL_NAV: NavGroup[] = [
         also: ['/school/parents'],
       },
       { href: '/school/teachers', label: 'Teachers', icon: <IconTeacher size={18} /> },
+      // The same teachers as employees: in today or not, and their leave.
+      { href: '/school/staff', label: 'Staff attendance', icon: <IconClock size={18} /> },
+      { href: '/school/staff-leave', label: 'Staff leave', icon: <IconCalendar size={18} /> },
       // Families waiting to be let in. Beside the people it will turn into.
       { href: '/school/registrations', label: 'Registrations', icon: <IconClipboard size={18} /> },
       // Earlier still: a number left at the gate, before there is a registration.

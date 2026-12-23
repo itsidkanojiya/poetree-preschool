@@ -28,6 +28,7 @@ import { publicationRouter } from './publication.routes.js';
 import { publicRouter } from './public.routes.js';
 import { schoolAdminRouter } from './schoolAdmin.routes.js';
 import { leadRouter } from './lead.routes.js';
+import { myWorkRouter, staffRouter } from './staff.routes.js';
 
 export const apiRouter = Router();
 
@@ -74,6 +75,8 @@ secured.use('/classroom-posts', classroomPostRouter);
 secured.use('/family-messages', familyMessageRouter);
 secured.use('/chats', chatRouter);
 secured.use('/leads', leadRouter);
+secured.use('/staff', staffRouter);
+secured.use('/my-work', myWorkRouter);
 secured.use('/notices', noticeRouter);
 secured.use('/fees', feeRouter);
 secured.use('/timetable', timetableRouter);

@@ -67,6 +67,18 @@ describe('office modules', () => {
     expect(officeAccessFor('GET', '/me/classrooms')).toEqual({ kind: 'none' });
   });
 
+  it('keeps staff records and staff leave on switches of their own', () => {
+    expect(officeAccessFor('PUT', '/staff/records/abc')).toMatchObject({ modules: ['staff'] });
+    expect(officeAccessFor('GET', '/staff/leave-types')).toMatchObject({ modules: ['staff'] });
+    expect(officeAccessFor('GET', '/staff/leave')).toMatchObject({ modules: ['staff_leave'] });
+    expect(officeAccessFor('POST', '/staff/corrections/abc/decide')).toMatchObject({
+      modules: ['staff_leave'],
+    });
+    expect(officeAccessFor('POST', '/my-work/punch')).toEqual({ kind: 'none' });
+    expect(officeModuleForPage('/school/staff/records/abc')).toBe('staff');
+    expect(officeModuleForPage('/school/staff-leave')).toBe('staff_leave');
+  });
+
   it('lets any module read a file its page shows, never upload or delete one', () => {
     expect(officeAccessFor('GET', '/files/abc')).toEqual({ kind: 'any' });
     expect(officeAccessFor('POST', '/files')).toEqual({ kind: 'none' });

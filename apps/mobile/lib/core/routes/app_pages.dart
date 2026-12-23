@@ -35,6 +35,8 @@ import '../../features/timetable/timetable_controller.dart';
 import '../../features/timetable/timetable_view.dart';
 import '../../features/teacher/homework_controller.dart';
 import '../../features/teacher/homework_view.dart';
+import '../../features/teacher/my_work_controller.dart';
+import '../../features/teacher/my_work_view.dart';
 import '../../features/teacher/register_controller.dart';
 import '../../features/teacher/roster_controller.dart';
 import '../../features/teacher/roster_view.dart';
@@ -134,6 +136,9 @@ class AppRoutes {
   static const stream = '/stream';
   static const teacherHomework = '/teacher/homework';
   static const roster = '/teacher/class';
+
+  /// A teacher's own check-in, attendance and leave.
+  static const myWork = '/teacher/my-work';
 
   /// Learning: subject → its chapters → a chapter's video, pages and
   /// activities. The subjects are the Learning tab.
@@ -385,6 +390,13 @@ final appPages = <GetPage<dynamic>>[
     name: AppRoutes.roster,
     page: () => const RosterView(),
     binding: RosterBinding(),
+  ),
+  GetPage<void>(
+    name: AppRoutes.myWork,
+    page: () => const MyWorkView(),
+    binding: BindingsBuilder(() {
+      Get.put<MyWorkController>(MyWorkController());
+    }),
   ),
   GetPage<void>(
     name: AppRoutes.subjectChapters,

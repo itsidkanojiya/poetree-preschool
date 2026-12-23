@@ -4,6 +4,14 @@
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="29" />
+    <!-- A teacher checking in at school, read only when they press the button.
+         Foreground only: never ACCESS_BACKGROUND_LOCATION. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- Fine location implies a GPS chip is required, which would hide the app
+         from tablets without one. -->
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+    <uses-feature android:name="android.hardware.location" android:required="false" />
     <application
         android:requestLegacyExternalStorage="true"
         android:label="Poetree Kids"

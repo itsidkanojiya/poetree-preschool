@@ -19,9 +19,10 @@ export async function attention(): Promise<{
   payments: number;
   overdue: number;
   enquiries: number;
+  staffRequests: number;
 }> {
   const today = schoolToday(new Date());
-  const [registrations, payments, overdue, enquiries] = await Promise.all([
+  const [registrations, payments, overdue, enquiries, leave, corrections] = await Promise.all([
     pendingRegistrationCount(),
     prisma.paymentProof.count({ where: { status: 'WAITING' } }),
     prisma.feeInvoice.count({
@@ -32,8 +33,11 @@ export async function attention(): Promise<{
     }),
     // Enquiries the office meant to ring by today and has not finished with.
     leads.dueCount(),
+    // Teachers waiting for a yes or no.
+    prisma.staffLeave.count({ where: { status: 'PENDING', user: holdsTeacher } }),
+    prisma.staffCorrection.count({ where: { status: 'PENDING', user: holdsTeacher } }),
   ]);
-  return { registrations, payments, overdue, enquiries };
+  return { registrations, payments, overdue, enquiries, staffRequests: leave + corrections };
 }
 
 /** The last twelve months, oldest first, as YYYY-MM. */

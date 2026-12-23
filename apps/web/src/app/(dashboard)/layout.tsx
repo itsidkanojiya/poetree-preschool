@@ -17,6 +17,7 @@ async function officeBadges(): Promise<Record<string, number>> {
       payments: number;
       overdue: number;
       enquiries: number;
+      staffRequests: number;
     }>(
       '/dashboard/attention',
       { redirectOnAuthFailure: false },
@@ -25,6 +26,7 @@ async function officeBadges(): Promise<Record<string, number>> {
       '/school/registrations': waiting.registrations,
       '/school/fees': waiting.payments,
       '/school/leads': waiting.enquiries,
+      '/school/staff-leave': waiting.staffRequests,
     };
   } catch {
     return {};

@@ -1,0 +1,120 @@
+name: TestFlight
+
+# Builds the iPhone app on GitHub's Mac and uploads it to TestFlight. Pressed by
+# hand, never by a push. It only uploads a build: nothing here submits a version
+# for App Store review or touches one that is in review.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testflight
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    name: Build and upload to TestFlight
+    # The key below can sign as the publisher, so only main may use it.
+    if: github.ref == 'refs/heads/main'
+    # Named rather than `macos-latest`: Apple takes only recent SDKs.
+    runs-on: macos-26
+    timeout-minutes: 60
+
+    defaults:
+      run:
+        working-directory: apps/mobile
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Check the secrets are there
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          IOS_GOOGLE_PLIST: ${{ secrets.IOS_GOOGLE_PLIST }}
+        run: |
+          missing=0
+          for name in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 APPLE_TEAM_ID IOS_GOOGLE_PLIST; do
+            if [ -z "${!name}" ]; then
+              echo "::error::The secret $name is missing."
+              missing=1
+            fi
+          done
+          exit $missing
+
+      # The same Flutter as ci.yml, pinned by commit: this job holds a signing key.
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
+        with:
+          channel: stable
+          flutter-version: 3.44.9
+          cache: true
+
+      - name: Resolve dependencies
+        run: flutter pub get
+
+      - name: Firebase settings
+        env:
+          IOS_GOOGLE_PLIST: ${{ secrets.IOS_GOOGLE_PLIST }}
+        run: |
+          printf '%s' "$IOS_GOOGLE_PLIST" | base64 --decode > ios/Runner/GoogleService-Info.plist
+          plutil -lint ios/Runner/GoogleService-Info.plist
+
+      - name: Prepare the Xcode project
+        run: flutter build ios --release --config-only --no-codesign
+
+      # Archived unsigned: signing here would ask for a development profile,
+      # which needs a registered iPhone. The export signs it for the store.
+      - name: Archive
+        run: |
+          set -o pipefail
+          xcodebuild archive \
+            -workspace ios/Runner.xcworkspace \
+            -scheme Runner \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/Runner.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO
+
+      # An unsigned app carries no entitlements, and the export copies them from
+      # the app: without this, push notifications would be left out.
+      - name: Keep push notifications
+        run: |
+          codesign --force --sign - \
+            --entitlements ios/Runner/Runner.entitlements \
+            "$RUNNER_TEMP/Runner.xcarchive/Products/Applications/Runner.app"
+
+      - name: Sign and upload
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          umask 077
+          key="$RUNNER_TEMP/asc.p8"
+          options="$RUNNER_TEMP/ExportOptions.plist"
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$ASC_KEY_P8" > "$key"
+
+          plutil -create xml1 "$options"
+          plutil -insert method -string app-store-connect "$options"
+          plutil -insert destination -string upload "$options"
+          plutil -insert signingStyle -string automatic "$options"
+          plutil -insert teamID -string "$APPLE_TEAM_ID" "$options"
+          # A second upload of the same number gets the next free one.
+          plutil -insert manageAppVersionAndBuildNumber -bool true "$options"
+
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/Runner.xcarchive" \
+            -exportPath "$RUNNER_TEMP/export" \
+            -exportOptionsPlist "$options" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$key" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"

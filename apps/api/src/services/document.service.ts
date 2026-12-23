@@ -262,11 +262,11 @@ export async function feeCard(studentId: string): Promise<{
   table(
     doc,
     [
-      { header: 'Bill', width: 110 },
-      { header: 'Period', width: 110 },
-      { header: 'Due', width: 90 },
-      { header: 'Billed', width: 90, align: 'right' },
-      { header: 'Paid', width: 103, align: 'right' },
+      { header: 'Bill', width: 95 },
+      { header: 'Period', width: 105 },
+      { header: 'Due', width: 121 },
+      { header: 'Billed', width: 91, align: 'right' },
+      { header: 'Paid', width: 91, align: 'right' },
     ],
     invoices.map((invoice) => [
       invoice.invoiceNo,

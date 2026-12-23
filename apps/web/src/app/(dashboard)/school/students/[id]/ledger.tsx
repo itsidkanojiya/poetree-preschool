@@ -1,7 +1,9 @@
+import type { InstallmentState } from '@poetree/shared';
 import { Card, EmptyState, Pill } from '@/components/ui/layout';
 import { DeleteButton } from '@/components/ui/delete-button';
 import { formatDate, formatPrice } from '@/lib/format';
 import { deleteInvoiceAction, deletePaymentAction } from '../../delete-actions';
+import { DocumentLink } from '../../fees/document-link';
 
 export interface Ledger {
   invoices: Array<{
@@ -14,6 +16,7 @@ export interface Ledger {
     paidInPaise: number;
     outstandingInPaise: number;
     status: string;
+    state: InstallmentState;
   }>;
   payments: Array<{
     id: string;
@@ -63,6 +66,9 @@ export function LedgerCard({ studentId, ledger }: { studentId: string; ledger: L
                   <Pill tone={invoice.status === 'PAID' ? 'brand' : 'neutral'}>
                     {titleCase(invoice.status)}
                   </Pill>
+                  <DocumentLink kind="invoice" id={invoice.id} about={invoice.invoiceNo}>
+                    Open invoice
+                  </DocumentLink>
                   <DeleteButton
                     action={deleteInvoiceAction.bind(null, studentId, invoice.id)}
                     title={`Delete invoice ${invoice.invoiceNo}?`}
@@ -103,6 +109,9 @@ export function LedgerCard({ studentId, ledger }: { studentId: string; ledger: L
                         {refund ? '−' : ''}
                         {formatPrice(Math.abs(payment.amountInPaise))}
                       </span>
+                      <DocumentLink kind="receipt" id={payment.id} about={payment.receiptNo}>
+                        Open receipt
+                      </DocumentLink>
                       {refund ? (
                         <span className="text-xs text-slate-400">Refund</span>
                       ) : (

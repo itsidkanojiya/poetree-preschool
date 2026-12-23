@@ -5,19 +5,16 @@ import '../../core/theme/play_palette.dart';
 import '../../core/widgets/art.dart';
 import '../../core/widgets/async_view.dart';
 import '../../core/widgets/authed_image.dart';
-import '../../core/widgets/kid_sky.dart';
-import '../../core/widgets/kid_ui.dart';
 import '../../core/widgets/squish.dart';
 import '../animation/film_chapter_view.dart';
 import '../animation/film_controllers.dart';
-import '../animation/film_widgets.dart';
 
-/// A book, opened from My Books: its chapters as a path, in running order.
+/// A book, opened from My Books: its chapters, one bar each, in running order.
 ///
 /// A header in the book's own colour with its cover and how far the child has
-/// got, then the chapters one after another along a dotted line — each saying
-/// what it holds and what to do next: Start, Continue, or Done. A chapter
-/// opens onto its video, pages and activities together.
+/// got, then the chapters — each its picture, its number and name, what it
+/// holds, and a tick that turns green once it is done. A chapter opens onto
+/// its video, pages and activities together.
 class SubjectChaptersView extends GetView<FilmVideosController> {
   const SubjectChaptersView({super.key});
 
@@ -62,7 +59,7 @@ class SubjectChaptersView extends GetView<FilmVideosController> {
     return Scaffold(
       body: Obx(() {
         final books = controller.books.toList();
-        // Read here so the path ticks as activities come in and get done.
+        // Read here so the list ticks as activities come in and get done.
         final activities = controller.activities;
         final all = controller.allChapters;
         final finished = all.where((c) => _stepOf(c) == _Step.done).length;
@@ -111,13 +108,14 @@ class SubjectChaptersView extends GetView<FilmVideosController> {
                               ),
                             ),
                           for (final (index, chapter) in book.chapters.indexed)
-                            _PathStop(
+                            _ChapterBar(
                               chapter: chapter,
                               number: chapter.number ?? index + 1,
                               step: _stepOf(chapter),
                               activities: activities[chapter.id]?.length ?? 0,
                               done: controller.doneIn(chapter.id),
-                              last: index == book.chapters.length - 1,
+                              bookCover: book.coverPath ?? cover,
+                              tone: toneFor(controller.subjectName),
                               onTap: () => _open(chapter),
                             ),
                           if (headed) const SizedBox(height: 16),
@@ -179,23 +177,18 @@ class _Header extends StatelessWidget {
             icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
           ),
           const SizedBox(width: 4),
-          // The cover, whole, as the child knows it from the bag.
-          Container(
-            width: 72,
-            height: 96,
-            padding: const EdgeInsets.all(3),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(14),
-            ),
+          // The cover, whole and at its own shape: no frame around it.
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 88, maxHeight: 104),
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(11),
+              borderRadius: BorderRadius.circular(16),
               child: coverPath != null
-                  ? AuthedImage(path: coverPath, fit: BoxFit.contain)
-                  : ColoredBox(
-                      color: tone.wash,
-                      child: Center(child: ArtIcon(art, size: 52)),
-                    ),
+                  ? AuthedImage(
+                      path: coverPath,
+                      fit: BoxFit.contain,
+                      fallback: ArtIcon(art, size: 72),
+                    )
+                  : ArtIcon(art, size: 72),
             ),
           ),
           const SizedBox(width: 14),
@@ -246,16 +239,17 @@ class _Header extends StatelessWidget {
   }
 }
 
-/// One stop on the path: the numbered circle on the dotted line, and the
-/// chapter's card beside it.
-class _PathStop extends StatelessWidget {
-  const _PathStop({
+/// One chapter: its picture, its number and name, what is in it, and a tick
+/// that turns green when it is done.
+class _ChapterBar extends StatelessWidget {
+  const _ChapterBar({
     required this.chapter,
     required this.number,
     required this.step,
     required this.activities,
     required this.done,
-    required this.last,
+    required this.bookCover,
+    required this.tone,
     required this.onTap,
   });
 
@@ -265,236 +259,176 @@ class _PathStop extends StatelessWidget {
   final int activities;
   final int done;
 
-  /// The last stop: no line runs on below it.
-  final bool last;
+  /// Worn by a chapter with no picture and no video of its own.
+  final String? bookCover;
+
+  /// The book's colour, the same as the header's.
+  final PlayTone tone;
   final VoidCallback onTap;
+
+  /// What is in it — or, once begun, how many activities are done.
+  String get _holds {
+    final started = done > 0 && done < activities;
+    return [
+      if (chapter.hasFilm) 'Video',
+      if (chapter.hasPdf) 'Pages',
+      if (started)
+        '$done of $activities activities done'
+      else if (activities > 0)
+        activities == 1 ? '1 activity' : '$activities activities',
+    ].join('  |  ');
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    // The card and its words follow the theme: a white card with the theme's
-    // near-white ink on it was unreadable at night.
-    final palette = KidSkyPalette.of(context);
-    final tone = toneFor(chapter.name);
-    final soon = step == _Step.soon;
     final finished = step == _Step.done;
+    final soon = step == _Step.soon;
+    final holds = _holds;
+    final title = theme.textTheme.titleMedium?.copyWith(
+      color: Colors.white,
+      fontWeight: FontWeight.w800,
+      height: 1.2,
+    );
 
-    final (status, statusColour) = switch (step) {
-      _Step.done => ('Done', FilmColors.mint),
-      _Step.started => ('Continue', FilmColors.sun),
-      _Step.start => ('Start', FilmColors.violet),
-      _Step.soon => (null, colors.outline),
-    };
-
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // The rail: the stop's circle, and the dotted line on to the next.
-          SizedBox(
-            width: 44,
-            child: Column(
-              children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  margin: const EdgeInsets.only(top: 18),
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: finished
-                        ? FilmColors.mint
-                        : soon
-                        ? colors.surfaceContainerHighest
-                        : palette.card,
-                    border: Border.all(
-                      color: finished
-                          ? FilmColors.mint
-                          : soon
-                          ? colors.outlineVariant
-                          : tone.inkIn(palette),
-                      width: 3,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Semantics(
+        button: true,
+        label:
+            'Chapter $number, ${chapter.name}'
+            '${holds.isEmpty ? '' : ', $holds'}'
+            '${soon
+                ? ''
+                : finished
+                ? ', done'
+                : ', not finished'}',
+        excludeSemantics: true,
+        onTap: onTap,
+        child: Opacity(
+          opacity: soon ? 0.6 : 1,
+          child: Squish(
+            onTap: onTap,
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(8, 8, 14, 8),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(colors: [tone.ink, tone.deep]),
+                borderRadius: BorderRadius.circular(18),
+                boxShadow: [
+                  BoxShadow(
+                    color: tone.deep.withValues(alpha: 0.22),
+                    blurRadius: 10,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: Row(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: SizedBox(
+                      width: 84,
+                      height: 68,
+                      child: _ChapterPicture(
+                        chapter: chapter,
+                        bookCover: bookCover,
+                      ),
                     ),
                   ),
-                  alignment: Alignment.center,
-                  child: finished
-                      ? const Icon(
-                          Icons.check_rounded,
-                          color: Colors.white,
-                          size: 24,
-                        )
-                      : Text(
-                          '$number',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w900,
-                            fontSize: 16,
-                            color: soon ? colors.outline : tone.deepIn(palette),
-                          ),
-                        ),
-                ),
-                if (!last)
+                  const SizedBox(width: 12),
                   Expanded(
-                    child: CustomPaint(
-                      size: const Size(4, double.infinity),
-                      painter: _Dots(
-                        finished ? FilmColors.mint : colors.outlineVariant,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 14),
-              child: Opacity(
-                opacity: soon ? 0.6 : 1,
-                child: Squish(
-                  onTap: onTap,
-                  child: Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: palette.card,
-                      borderRadius: BorderRadius.circular(22),
-                      border: Border.all(
-                        color: finished
-                            ? FilmColors.mint.withValues(alpha: 0.6)
-                            : tone.washIn(palette),
-                        width: 2,
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: tone.deep.withValues(alpha: 0.08),
-                          blurRadius: 10,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
-                    ),
-                    child: Row(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(14),
-                          child: SizedBox(
-                            width: 56,
-                            height: 56,
-                            child: chapter.coverPath != null
-                                ? AuthedImage(path: chapter.coverPath!)
-                                : ColoredBox(
-                                    color: tone.washIn(palette),
-                                    child: Icon(
-                                      Icons.auto_stories_rounded,
-                                      color: tone.inkIn(palette),
-                                      size: 30,
-                                    ),
-                                  ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Chapter $number',
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  color: tone.deepIn(palette),
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              Text(
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('$number.', style: title),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
                                 chapter.name,
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.w800,
-                                  height: 1.15,
-                                  color: palette.dark ? palette.ink : null,
-                                ),
+                                style: title,
                               ),
-                              const SizedBox(height: 6),
-                              Wrap(
-                                spacing: 6,
-                                runSpacing: 4,
-                                children: [
-                                  if (chapter.hasFilm)
-                                    FilmTag(
-                                      chapter.isWatched
-                                          ? 'Video watched'
-                                          : 'Video',
-                                      color: chapter.isWatched
-                                          ? FilmColors.mint
-                                          : FilmColors.sky,
-                                    ),
-                                  if (chapter.hasPdf)
-                                    const FilmTag(
-                                      'Pages',
-                                      color: FilmColors.sun,
-                                    ),
-                                  if (activities > 0 && done < activities)
-                                    FilmTag(
-                                      '$done/$activities activities',
-                                      color: FilmColors.violet,
-                                    ),
-                                  if (soon)
-                                    FilmTag(
-                                      'Coming soon',
-                                      color: colors.outline,
-                                    ),
-                                ],
-                              ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
-                        if (status != null) ...[
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 8,
-                            ),
-                            decoration: BoxDecoration(
-                              color: statusColour,
-                              borderRadius: BorderRadius.circular(99),
-                            ),
-                            child: Text(
-                              status,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w800,
-                                fontSize: 13,
-                              ),
+                        if (holds.isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            holds,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ],
                       ],
                     ),
                   ),
-                ),
+                  if (!soon) ...[
+                    const SizedBox(width: 10),
+                    Container(
+                      width: 30,
+                      height: 30,
+                      decoration: const BoxDecoration(
+                        color: Colors.white,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        Icons.check_rounded,
+                        size: 22,
+                        color: finished
+                            ? const Color(0xFF1E7B34)
+                            : const Color(0xFFC9CDD3),
+                      ),
+                    ),
+                  ],
+                ],
               ),
             ),
           ),
-        ],
+        ),
       ),
     );
   }
 }
 
-/// The dotted line between two stops.
-class _Dots extends CustomPainter {
-  _Dots(this.color);
+/// The chapter's own picture; without one, its video's still, then the book's
+/// cover — so a child always has something to know it by.
+class _ChapterPicture extends StatelessWidget {
+  const _ChapterPicture({required this.chapter, required this.bookCover});
 
-  final Color color;
+  final FilmChapter chapter;
+  final String? bookCover;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = color;
-    final x = size.width / 2;
-    for (var y = 6.0; y < size.height - 2; y += 10) {
-      canvas.drawCircle(Offset(x, y), 2.2, paint);
+  Widget build(BuildContext context) {
+    final own = chapter.coverPath;
+    final video = chapter.film2d;
+    final book = bookCover;
+
+    Widget picture = ColoredBox(
+      color: Colors.white.withValues(alpha: 0.2),
+      child: const Center(
+        child: Icon(Icons.auto_stories_rounded, color: Colors.white, size: 32),
+      ),
+    );
+    if (book != null) picture = AuthedImage(path: book, fallback: picture);
+    if (video != null) {
+      final behind = picture;
+      // YouTube's own still, as the gallery shows its videos.
+      picture = Image.network(
+        'https://i.ytimg.com/vi/${video.videoId}/hqdefault.jpg',
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => behind,
+      );
     }
+    if (own != null) picture = AuthedImage(path: own, fallback: picture);
+    return picture;
   }
-
-  @override
-  bool shouldRepaint(_Dots old) => old.color != color;
 }

@@ -219,6 +219,7 @@ export function field(
     characterSpacing: 0.6,
   });
   doc.font(FONT.bold).fontSize(11).fillColor(INK).text(value, x, doc.y + 1, { width });
+  doc.x = doc.page.margins.left;
 }
 
 /** A simple table. Columns are fixed widths so figures line up down the page. */
@@ -234,7 +235,7 @@ export function table(
   let x = left;
   for (const column of columns) {
     doc.text(column.header.toUpperCase(), x, y, {
-      width: column.width,
+      width: column.width - 8,
       align: column.align ?? 'left',
       characterSpacing: 0.6,
     });
@@ -272,6 +273,9 @@ export function table(
 
     doc.y = y + height + 7;
   }
+
+  // Back to the margin: PDFKit would carry on from the last column.
+  doc.x = left;
 }
 
 export function footer(doc: PDFKit.PDFDocument, note: string): void {

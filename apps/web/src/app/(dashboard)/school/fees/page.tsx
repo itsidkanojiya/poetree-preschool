@@ -5,6 +5,7 @@ import { TCell, THead, TPrimary, TRow, Table } from '@/components/ui/table';
 import { formatPrice } from '@/lib/format';
 import Link from 'next/link';
 import { IconPlus } from '@/components/icons';
+import { DocumentLink } from './document-link';
 
 interface OutstandingRow {
   studentId: string;
@@ -105,7 +106,7 @@ export default async function FeesPage() {
                   'Admission no.',
                   { label: 'Outstanding', numeric: true },
                   { label: 'Overdue invoices', numeric: true },
-                  { label: 'Full invoice', hidden: true },
+                  { label: 'Invoices', hidden: true },
                 ]}
               />
               <tbody>
@@ -130,16 +131,18 @@ export default async function FeesPage() {
                       )}
                     </TCell>
                     <TCell>
-                      {/* Opens rather than downloads: an office looks at a fee
-                          card before deciding to print it. */}
-                      <a
-                        href={`/school/documents?kind=fee-card&id=${row.studentId}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-sm font-medium text-navy-900 hover:text-navy-700"
-                      >
-                        Full invoice
-                      </a>
+                      <div className="flex items-center gap-5">
+                        <DocumentLink kind="fee-card" id={row.studentId} about={row.fullName}>
+                          Full invoice
+                        </DocumentLink>
+                        <Link
+                          href={`/school/fees/invoices/${row.studentId}`}
+                          aria-label={`Separate invoices ${row.fullName}`}
+                          className="whitespace-nowrap text-sm font-medium text-navy-900 hover:text-navy-700"
+                        >
+                          Separate invoices
+                        </Link>
+                      </div>
                     </TCell>
                   </TRow>
                 ))}

@@ -4,6 +4,8 @@ import { classReportCards, ID, streamDocument, type DocumentPath } from '@/lib/d
 /** What the office can print. The API checks each one again. */
 const DOCUMENTS: Record<string, DocumentPath> = {
   receipt: (id) => `/fees/payments/${id}/receipt`,
+  // One installment's own invoice; the fee card is all of them together.
+  invoice: (id) => `/fees/invoices/${id}/pdf`,
   'fee-card': (id) => `/fees/students/${id}/fee-card`,
   'id-card': (id) => `/students/${id}/id-card`,
   // A whole class at once, which is how a school issues them in September —

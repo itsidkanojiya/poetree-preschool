@@ -3,9 +3,11 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
+import 'package:poetree_school/core/theme/play_palette.dart';
 import 'package:poetree_school/core/widgets/authed_image.dart';
 import 'package:poetree_school/core/api/api_client.dart';
 import 'package:poetree_school/core/api/api_service.dart';
@@ -265,15 +267,40 @@ void main() {
     // One book: its cover heads the path, beside the book's name.
     expect(api.asked, contains('/catalogue/assets/k1?'));
     expect(find.text('Leaves'), findsOneWidget);
-    expect(find.text('Video watched'), findsOneWidget);
-    expect(find.text('Pages'), findsOneWidget);
+    // One line each: what is in it, and a tick that turns green when done.
+    expect(find.text('1.'), findsOneWidget);
+    expect(find.text('Video  |  Pages  |  1 activity'), findsOneWidget);
     expect(find.text('Look and Learn'), findsOneWidget);
-    expect(find.text('1/2 activities'), findsOneWidget);
-    expect(find.text('Coming soon'), findsOneWidget);
-    // A path of chapters, each saying what to do next.
+    expect(find.text('1 of 2 activities done'), findsOneWidget);
+    // An empty chapter says nothing about it until it is tapped.
+    expect(find.text('Coming soon'), findsNothing);
+    // The bars wear the header's own colour.
+    final tone = toneFor('EVS');
+    expect(
+      find.byWidgetPredicate((w) {
+        final box = w is Container ? w.decoration : null;
+        final gradient = box is BoxDecoration ? box.gradient : null;
+        return gradient is LinearGradient &&
+            listEquals(gradient.colors, [tone.ink, tone.deep]);
+      }),
+      findsNWidgets(4),
+    );
     expect(find.text('3 chapters · 1 done'), findsOneWidget);
-    expect(find.text('Done'), findsOneWidget);
-    expect(find.text('Continue'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('Leaves[^]*, done')), findsOneWidget);
+    expect(
+      find.bySemanticsLabel(RegExp('Look and Learn[^]*, not finished')),
+      findsOneWidget,
+    );
+    // With no picture of its own, a chapter wears its video's.
+    expect(
+      find.byWidgetPredicate(
+        (w) =>
+            w is Image &&
+            w.image is NetworkImage &&
+            (w.image as NetworkImage).url.contains('/vi/aaaaaaaaaaa/'),
+      ),
+      findsOneWidget,
+    );
 
     // A chapter with nothing in it yet says so, rather than opening empty.
     await tester.tap(find.text('Stories'));
@@ -299,6 +326,39 @@ void main() {
     expect(find.text('Match the shadow'), findsOneWidget);
     expect(find.text('Odd one out'), findsOneWidget);
     expect(find.text('Opens after the video'), findsNothing);
+  });
+
+  testWidgets('chapters fit a small phone with large text', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(320, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    _install();
+    await tester.pumpWidget(
+      GetMaterialApp(
+        getPages: appPages,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(textScaler: const TextScaler.linear(1.6)),
+          child: child!,
+        ),
+        home: const SizedBox(),
+      ),
+    );
+    unawaited(
+      Get.toNamed<void>(
+        AppRoutes.subjectChapters,
+        arguments: {
+          'studentId': 's1',
+          'subjectId': 'evs',
+          'subjectName': 'EVS',
+          'art': 'x',
+        },
+      ),
+    );
+    await _settle(tester);
+
+    expect(find.text('Look and Learn'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('a book whose cover will not load shows its name and opens', (

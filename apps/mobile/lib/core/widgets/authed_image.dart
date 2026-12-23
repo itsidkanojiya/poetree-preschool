@@ -20,6 +20,7 @@ class AuthedImage extends StatefulWidget {
     this.fit = BoxFit.cover,
     this.width,
     this.height,
+    this.fallback,
     super.key,
   });
 
@@ -28,6 +29,10 @@ class AuthedImage extends StatefulWidget {
   final BoxFit fit;
   final double? width;
   final double? height;
+
+  /// Shown when the picture cannot be, in place of "Tap to retry" — for a
+  /// picture that is itself a button, where retrying would swallow the tap.
+  final Widget? fallback;
 
   @override
   State<AuthedImage> createState() => _AuthedImageState();
@@ -85,7 +90,9 @@ class _AuthedImageState extends State<AuthedImage> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final fallback = widget.fallback;
 
+    if (_failed && fallback != null) return fallback;
     if (_failed) {
       return _Frame(
         width: widget.width,
@@ -141,11 +148,13 @@ class _AuthedImageState extends State<AuthedImage> {
       width: widget.width,
       height: widget.height,
       // A photograph that will not decode should not take the screen with it.
-      errorBuilder: (context, _, _) => _Frame(
-        width: widget.width,
-        height: widget.height,
-        child: Icon(Icons.broken_image_outlined, color: colors.outline),
-      ),
+      errorBuilder: (context, _, _) =>
+          fallback ??
+          _Frame(
+            width: widget.width,
+            height: widget.height,
+            child: Icon(Icons.broken_image_outlined, color: colors.outline),
+          ),
     );
   }
 }

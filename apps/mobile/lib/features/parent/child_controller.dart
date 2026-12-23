@@ -28,7 +28,7 @@ class ChildController extends GetxController {
   final tracingEnabled = false.obs;
 
   /// Whether the publisher has the games switched on. False until the answer
-  /// arrives, so the banner never shows and then vanishes.
+  /// arrives, so the tile never shows and then vanishes.
   final gamesEnabled = false.obs;
 
   final isLoading = true.obs;
@@ -59,7 +59,7 @@ class ChildController extends GetxController {
   }
 
   /// Asked separately, like tracing: games that cannot be reached only hide
-  /// their banner.
+  /// their tile.
   Future<void> _loadGames(String studentId) async {
     try {
       final data = await api.get<Map<String, dynamic>>(

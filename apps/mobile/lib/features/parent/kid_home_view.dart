@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:intl/intl.dart';
 
 import '../../core/assets/app_assets.dart';
 import '../../core/routes/app_pages.dart';
@@ -22,18 +21,11 @@ import 'children_controller.dart';
 import 'parent_home_view.dart';
 import 'today_overview.dart';
 
-final _money = NumberFormat.currency(
-  locale: 'en_IN',
-  symbol: '₹',
-  decimalDigits: 0,
-);
-
 /// The child's front page.
 ///
-/// Their face and class at the top, the 2D & 3D Animation banner, a card for
-/// everything else a family opens — each showing the one number that matters
-/// on it, so most mornings nobody has to open anything at all — then the
-/// Game banner.
+/// Their face and class at the top, the day at a glance, then a picture tile
+/// for everything a family opens. A tile carries its name and, when something
+/// is waiting, a count.
 class KidHome extends StatelessWidget {
   const KidHome({
     required this.child,
@@ -69,7 +61,6 @@ class KidHome extends StatelessWidget {
           label: 'My Books',
           art: AppIcons.subjects,
           color: const Color(0xFF3FA9F5),
-          note: 'Read & learn',
           onTap: () => children.tab.value = ChildrenController.learningTab,
         ),
         // Only while the publisher has the module on. Off removes the tile
@@ -79,7 +70,6 @@ class KidHome extends StatelessWidget {
             label: 'Tracing',
             art: AppIcons.tracing,
             color: const Color(0xFF7B5CF0),
-            note: 'A B C · 1 2 3',
             onTap: () => openTracing(
               studentId: selected.id,
               childName: selected.firstName,
@@ -89,7 +79,6 @@ class KidHome extends StatelessWidget {
           label: 'Homework',
           art: AppIcons.homework,
           color: const Color(0xFFFF9F43),
-          note: homeworkDue == 0 ? 'All done' : '$homeworkDue to do',
           badge: homeworkDue,
           onTap: () => openParentPage(ParentPage.homework),
         ),
@@ -97,7 +86,6 @@ class KidHome extends StatelessWidget {
           label: 'Announcement',
           art: AppIcons.announcement,
           color: const Color(0xFFF0648C),
-          note: unreadNotices == 0 ? 'Up to date' : '$unreadNotices new',
           badge: unreadNotices,
           onTap: () => openParentPage(ParentPage.notices),
         ),
@@ -105,44 +93,38 @@ class KidHome extends StatelessWidget {
           label: 'Gallery',
           art: AppIcons.gallery,
           color: const Color(0xFF2EC4A0),
-          note: 'School photos',
           onTap: () => Get.toNamed<void>(AppRoutes.gallery, arguments: args),
         ),
         _Feature(
           label: 'Attendance',
           art: AppIcons.attendance,
           color: AppTheme.leaf,
-          note: attendance == null || attendance.markedDays == 0
-              ? 'This month'
-              : '${attendance.percentage}% present',
           onTap: () => openParentPage(ParentPage.attendance),
         ),
-        // The last row. Fees and Games also keep their own cards below: the
-        // card says what is owed and shows the banner, which a tile this size
-        // cannot, so the tile is the way in and the card is the detail.
         _Feature(
           label: 'Fees',
           art: AppIcons.fees,
           color: const Color(0xFFEC4899),
-          note: due == 0 ? 'Paid' : '${_money.format(due / 100)} due',
           onTap: () => openParentPage(ParentPage.fees),
         ),
         _Feature(
           label: 'Chat',
           art: AppIcons.notifications,
           color: const Color(0xFF38BDF8),
-          note: chatUnread == 0 ? 'Talk to the school' : '$chatUnread new',
           badge: chatUnread,
           onTap: () => Get.toNamed<void>(AppRoutes.chats),
         ),
-        _Feature(
-          label: 'Games',
-          art: AppIcons.game,
-          color: const Color(0xFF7B5CF0),
-          note: 'Play and learn',
-          onTap: () =>
-              openGames(studentId: selected.id, childName: selected.firstName),
-        ),
+        // Like Tracing: gone while the publisher has the games off.
+        if (child.gamesEnabled.value)
+          _Feature(
+            label: 'Games',
+            art: AppIcons.game,
+            color: const Color(0xFF7B5CF0),
+            onTap: () => openGames(
+              studentId: selected.id,
+              childName: selected.firstName,
+            ),
+          ),
       ];
 
       return RefreshIndicator(
@@ -198,37 +180,25 @@ class KidHome extends StatelessWidget {
                   // subject, with its pages and activities, under Subjects.
                   const _SectionTitle('Explore'),
                   const SizedBox(height: 10),
-                  GridView.count(
-                    crossAxisCount: 3,
+                  GridView(
+                    padding: EdgeInsets.zero,
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
-                    mainAxisSpacing: 12,
-                    crossAxisSpacing: 12,
-                    childAspectRatio: 0.84,
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 3,
+                      mainAxisSpacing: 12,
+                      crossAxisSpacing: 12,
+                      // The picture and one line of name, however narrow the
+                      // phone or large its text.
+                      mainAxisExtent:
+                          _FeatureCard.artSize +
+                          18 +
+                          MediaQuery.textScalerOf(context).scale(24),
+                    ),
                     children: [
                       for (final feature in features)
                         _FeatureCard(feature: feature),
                     ],
-                  ),
-                  // Only while the publisher has games on. Off removes the
-                  // banner outright: there is nothing behind it.
-                  if (child.gamesEnabled.value) ...[
-                    const SizedBox(height: 20),
-                    const _SectionTitle('Play and learn'),
-                    const SizedBox(height: 10),
-                    ArtBanner(
-                      AppBanners.game,
-                      semanticLabel: 'Games — play and learn',
-                      onTap: () => openGames(
-                        studentId: selected.id,
-                        childName: selected.firstName,
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 16),
-                  _FeesCard(
-                    due: due,
-                    onTap: () => openParentPage(ParentPage.fees),
                   ),
                 ],
               ),
@@ -245,7 +215,6 @@ class _Feature {
     required this.label,
     required this.art,
     required this.color,
-    required this.note,
     required this.onTap,
     this.badge = 0,
   });
@@ -255,7 +224,6 @@ class _Feature {
   /// One of [AppIcons].
   final String art;
   final Color color;
-  final String note;
   final VoidCallback onTap;
   final int badge;
 }
@@ -456,12 +424,13 @@ class _Bell extends StatelessWidget {
 class _FeatureCard extends StatelessWidget {
   const _FeatureCard({required this.feature});
 
+  static const double artSize = 86;
+
   final _Feature feature;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colors = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
 
     return Squish(
@@ -490,7 +459,7 @@ class _FeatureCard extends StatelessWidget {
                       ),
                     ],
                   ),
-                  child: ArtIcon(feature.art, size: 86),
+                  child: ArtIcon(feature.art, size: artSize),
                 ),
                 if (feature.badge > 0)
                   Positioned(
@@ -533,73 +502,6 @@ class _FeatureCard extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(height: 2),
-            Text(
-              feature.note,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: colors.onSurfaceVariant,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _FeesCard extends StatelessWidget {
-  const _FeesCard({required this.due, required this.onTap});
-
-  final int due;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final tone = due > 0 ? AppTheme.coral : AppTheme.leaf;
-
-    return Squish(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: Color.alphaBlend(
-            KidPalette.sun.withValues(alpha: 0.12),
-            colors.surface,
-          ),
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: KidPalette.sun.withValues(alpha: 0.35)),
-        ),
-        child: Row(
-          children: [
-            const ArtIcon(AppIcons.fees, size: 52),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Fees',
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  Text(
-                    due > 0
-                        ? '${_money.format(due / 100)} due'
-                        : 'Nothing outstanding',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: tone,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Icon(Icons.chevron_right_rounded, color: colors.outline),
           ],
         ),
       ),

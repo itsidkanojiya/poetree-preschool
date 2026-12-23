@@ -11,6 +11,7 @@ import 'package:poetree_school/core/api/api_client.dart';
 import 'package:poetree_school/core/api/api_service.dart';
 import 'package:poetree_school/core/routes/app_pages.dart';
 import 'package:poetree_school/features/animation/film_player_view.dart';
+import 'package:poetree_school/features/animation/film_widgets.dart';
 import 'package:poetree_school/features/books/book_subjects_view.dart';
 
 /// Learning and 2D & 3D both start from a subject: Learning opens a subject
@@ -29,7 +30,17 @@ class _NoTokens implements TokenStore {
   Future<void> clear() async {}
 }
 
+/// A picture one pixel square.
+final _square = base64Decode(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+);
+
 class _Api implements HttpClientAdapter {
+  _Api({this.covers = true});
+
+  /// Whether the publisher's pictures can be fetched.
+  final bool covers;
+
   final asked = <String>[];
 
   @override
@@ -40,8 +51,14 @@ class _Api implements HttpClientAdapter {
   ) async {
     final query = options.queryParameters;
     asked.add('${options.path}?${query['subjectId'] ?? query['bookId'] ?? ''}');
+    if (options.path == '/catalogue/assets/p1') {
+      return ResponseBody.fromBytes(_square, 200);
+    }
     final answer = switch (options.path) {
-      '/catalogue/children/s1/subjects' => _subjects,
+      '/catalogue/children/s1/subjects' when covers => _subjects,
+      '/catalogue/children/s1/subjects' => [
+        {..._subjects.first, 'pictureUrl': '/api/v1/catalogue/assets/lost'},
+      ],
       '/catalogue/children/s1/chapters' => _chapters,
       '/catalogue/children/s1/films' => _films,
       '/progress/activities' => _activities,
@@ -167,8 +184,8 @@ final _films = [
   },
 ];
 
-_Api _install() {
-  final adapter = _Api();
+_Api _install({bool covers = true}) {
+  final adapter = _Api(covers: covers);
   Get.put<ApiService>(
     ApiService()
       ..client = ApiClient(
@@ -221,16 +238,24 @@ void main() {
       ),
     );
     expect(cover.fit, BoxFit.contain);
-    // Called books, with the app's own header and how far the child has got.
+    // Called books, with the app's own header.
     expect(find.text('My Books'), findsOneWidget);
     expect(find.text('Pick a book to start, Aarav'), findsOneWidget);
     expect(find.text('Pick a subject'), findsNothing);
-    expect(find.text('1 of 3 videos watched'), findsOneWidget);
-    expect(find.text('EVS'), findsOneWidget);
-    expect(find.text('3 chapters'), findsOneWidget);
-    expect(find.text('1 chapter'), findsOneWidget);
+    // The cover is the card: its name is drawn on it, so it is only said to a
+    // screen reader. A book with no cover still has its name written.
+    expect(find.text('EVS'), findsNothing);
+    expect(find.bySemanticsLabel('EVS'), findsOneWidget);
+    expect(find.text('Maths'), findsOneWidget);
+    expect(find.textContaining('videos watched'), findsNothing);
+    expect(find.textContaining('chapter'), findsNothing);
+    expect(find.byType(FilmProgressBar), findsNothing);
+    // Square, and filled by the cover from edge to edge.
+    final drawn = tester.getSize(find.byWidget(cover));
+    expect(drawn.width, moreOrLessEquals(drawn.height));
+    expect(drawn.width, (400 - 16 * 2 - 14) / 2);
 
-    await tester.tap(find.text('EVS'));
+    await tester.tap(find.byWidget(cover));
     await _settle(tester);
 
     // No shelf of books in between: the subject is its book — shown with
@@ -274,6 +299,28 @@ void main() {
     expect(find.text('Match the shadow'), findsOneWidget);
     expect(find.text('Odd one out'), findsOneWidget);
     expect(find.text('Opens after the video'), findsNothing);
+  });
+
+  testWidgets('a book whose cover will not load shows its name and opens', (
+    tester,
+  ) async {
+    await _phone(tester);
+    _install(covers: false);
+
+    await tester.pumpWidget(
+      GetMaterialApp(
+        getPages: appPages,
+        home: const Scaffold(
+          body: BookSubjectsEmbedded(studentId: 's1', childName: 'Aarav'),
+        ),
+      ),
+    );
+    await _settle(tester);
+
+    expect(find.text('Tap to retry'), findsNothing);
+    await tester.tap(find.text('EVS'));
+    await _settle(tester);
+    expect(Get.currentRoute, AppRoutes.subjectChapters);
   });
 
   testWidgets('2D & 3D: a subject opens straight onto its chapters’ videos', (

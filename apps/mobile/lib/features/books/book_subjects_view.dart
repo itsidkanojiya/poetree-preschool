@@ -13,8 +13,8 @@ import '../../core/widgets/squish.dart';
 import '../animation/film_widgets.dart';
 import 'books_controllers.dart';
 
-/// My Books: the parent app's Learning tab — the child's books, each with its
-/// cover and how far they have got, under the same violet header as Home.
+/// My Books: the parent app's Learning tab — the child's books, each shown as
+/// its cover, under the same violet header as Home.
 ///
 /// Each tile is a book as the child knows it ("the Literacy book"); behind it
 /// the school's catalogue may file several books together, which the next
@@ -103,9 +103,6 @@ class _BookSubjectsEmbeddedState extends State<BookSubjectsEmbedded> {
                     crossAxisCount: 2,
                     mainAxisSpacing: 14,
                     crossAxisSpacing: 14,
-                    // Tall enough for a book cover (about 3:4) above the
-                    // name and progress, so the cover shows whole.
-                    childAspectRatio: 0.56,
                   ),
                   itemCount: controller.subjects.length,
                   itemBuilder: (context, index) => _SubjectCard(
@@ -122,6 +119,7 @@ class _BookSubjectsEmbeddedState extends State<BookSubjectsEmbedded> {
   }
 }
 
+/// A book, as its cover and nothing else: the publisher draws the name on it.
 class _SubjectCard extends StatelessWidget {
   const _SubjectCard({required this.subject, required this.studentId});
 
@@ -130,110 +128,89 @@ class _SubjectCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    // A white card by day; the theme's own card at night, with the tone's
-    // words lifted so they read on it.
     final palette = KidSkyPalette.of(context);
     final tone = toneFor(subject.name);
+    final picture = subject.picturePath;
+    final noCover = _NoCover(subject: subject, tone: tone);
 
-    return Squish(
-      onTap: () => Get.toNamed<void>(
-        AppRoutes.subjectChapters,
-        arguments: {
-          'studentId': studentId,
-          'subjectId': subject.id,
-          'subjectName': subject.name,
-          'art': subject.art,
-        },
-      ),
-      child: Container(
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          color: palette.card,
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: tone.washIn(palette), width: 2),
-          boxShadow: [
-            BoxShadow(
-              color: tone.deep.withValues(alpha: 0.12),
-              blurRadius: 14,
-              offset: const Offset(0, 6),
-            ),
-          ],
+    return Semantics(
+      button: true,
+      label: subject.name,
+      child: Squish(
+        onTap: () => Get.toNamed<void>(
+          AppRoutes.subjectChapters,
+          arguments: {
+            'studentId': studentId,
+            'subjectId': subject.id,
+            'subjectName': subject.name,
+            'art': subject.art,
+          },
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // The publisher's picture across the top, as a book wears its
-            // cover; until there is one, the subject's icon. Shown whole:
-            // filling the box cut the top and bottom off a tall cover.
-            Expanded(
-              child: subject.picturePath != null
-                  ? ColoredBox(
-                      color: tone.washIn(palette),
-                      child: Padding(
-                        padding: const EdgeInsets.all(8),
-                        child: AuthedImage(
-                          path: subject.picturePath!,
-                          fit: BoxFit.contain,
-                        ),
-                      ),
-                    )
-                  : Center(
-                      child: SubjectBadge(
-                        icon: subject.icon,
-                        name: subject.name,
-                        tone: tone,
-                        size: 76,
-                      ),
-                    ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    subject.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      color: tone.deepIn(palette),
-                    ),
-                  ),
-                  Text(
-                    subject.chapterCount == 1
-                        ? '1 chapter'
-                        : '${subject.chapterCount} chapters',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: tone.deepIn(palette),
-                    ),
-                  ),
-                  // How far through its videos: the part a child does alone.
-                  if (subject.filmCount > 0) ...[
-                    const SizedBox(height: 8),
-                    FilmProgressBar(
-                      done: subject.filmsWatched,
-                      total: subject.filmCount,
-                      color: FilmColors.mint,
-                      track: tone.washIn(palette),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '${subject.filmsWatched} of ${subject.filmCount} videos watched',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: theme.colorScheme.outline,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ],
+        child: Container(
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            color: palette.card,
+            borderRadius: BorderRadius.circular(24),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.12),
+                blurRadius: 14,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
+          child: ExcludeSemantics(
+            child: picture != null
+                // Whole, never cropped: a square cover fills the card, and a
+                // tall one stands in the middle of it.
+                ? AuthedImage(
+                    path: picture,
+                    fit: BoxFit.contain,
+                    fallback: noCover,
+                  )
+                : noCover,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// When there is no cover to show: the subject's icon, and its name, which nothing
+/// else would say.
+class _NoCover extends StatelessWidget {
+  const _NoCover({required this.subject, required this.tone});
+
+  final ShelfSubject subject;
+  final PlayTone tone;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          SubjectBadge(
+            icon: subject.icon,
+            name: subject.name,
+            tone: tone,
+            size: 72,
+          ),
+          const SizedBox(height: 10),
+          Flexible(
+            child: Text(
+              subject.name,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w800,
+                color: tone.deepIn(KidSkyPalette.of(context)),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

@@ -7,7 +7,12 @@ import type {
   SchoolProfile,
   StudentSummary,
 } from '@poetree/shared';
-import { CERTIFICATE_CATEGORY_LABELS, CERTIFICATE_DESIGN_LABELS } from '@poetree/shared';
+import {
+  CERTIFICATE_CATEGORY_LABELS,
+  CERTIFICATE_DESIGN_LABELS,
+  CERTIFICATE_RESULT_LABELS,
+  isPictureCertificate,
+} from '@poetree/shared';
 import { apiFetch, ApiRequestError } from '@/lib/api';
 import { formatDate } from '@/lib/format';
 import { Card, EmptyState, Notice, PageHeader, Pill } from '@/components/ui/layout';
@@ -56,6 +61,18 @@ export default async function CertificatePage({
     </Link>
   );
 
+  const picture = isPictureCertificate(certificate.design);
+  const blankCopy = picture && (
+    <a
+      href={`/school/documents?kind=certificate-blank&id=${certificate.id}`}
+      target="_blank"
+      rel="noreferrer"
+      className={LINK}
+    >
+      Print a blank copy
+    </a>
+  );
+
   if (certificate.status === 'ISSUED') {
     const live = certificate.recipients.filter((r) => !r.revokedAt);
     return (
@@ -76,6 +93,7 @@ export default async function CertificatePage({
                   Print all ({live.length})
                 </a>
               )}
+              {blankCopy}
               <DeleteButton
                 action={eraseCertificateAction.bind(null, certificate.id)}
                 label="Delete"
@@ -99,7 +117,13 @@ export default async function CertificatePage({
                 <TRow key={recipient.awardId}>
                   <TCell className="font-mono text-xs">{recipient.number ?? '—'}</TCell>
                   <TCell>
-                    <TPrimary>{recipient.fullName}</TPrimary>
+                    <TPrimary
+                      sub={
+                        recipient.result ? CERTIFICATE_RESULT_LABELS[recipient.result] : undefined
+                      }
+                    >
+                      {recipient.fullName}
+                    </TPrimary>
                   </TCell>
                   <TCell>{recipient.classroomLabel ?? '—'}</TCell>
                   <TCell>
@@ -149,12 +173,13 @@ export default async function CertificatePage({
       })
     : null;
 
-  const chosen = new Set(certificate.recipients.map((r) => r.studentId));
+  const chosen = new Map(certificate.recipients.map((r) => [r.studentId, r]));
   const roster = (students?.items ?? []).map((student) => ({
     id: student.id,
     fullName: student.fullName,
     rollNo: student.rollNo,
     chosen: chosen.has(student.id),
+    result: chosen.get(student.id)?.result ?? null,
   }));
   const shown = new Set(roster.map((child) => child.id));
   const others = certificate.recipients
@@ -178,6 +203,7 @@ export default async function CertificatePage({
             >
               Preview
             </a>
+            {blankCopy}
             <StepButton
               action={issueCertificateAction.bind(null, certificate.id)}
               label={`Issue to ${count} ${count === 1 ? 'child' : 'children'}`}
@@ -204,7 +230,7 @@ export default async function CertificatePage({
       <div className="mt-5 grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_26rem]">
         <Card
           title={`Children (${count})`}
-          description="Tick the children in each class who earned it, and save before moving to the next class."
+          description={`Tick the children in each class who earned it${picture ? ', choose the box to tick for each' : ''}, and save before moving to the next class.`}
         >
           {count > 0 && (
             <div className="mb-4 flex flex-wrap gap-1.5">
@@ -212,6 +238,7 @@ export default async function CertificatePage({
                 <Pill key={r.studentId} tone="brand">
                   {r.fullName}
                   {r.classroomLabel ? ` · ${r.classroomLabel}` : ''}
+                  {picture && r.result ? ` · ${CERTIFICATE_RESULT_LABELS[r.result]}` : ''}
                 </Pill>
               ))}
             </div>
@@ -245,6 +272,7 @@ export default async function CertificatePage({
                   certificateId={certificate.id}
                   roster={roster}
                   others={others}
+                  withResults={picture}
                 />
               )}
             </>

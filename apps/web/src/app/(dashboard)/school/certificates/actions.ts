@@ -37,6 +37,7 @@ export async function createCertificateAction(
         design: text(formData, 'design'),
         category: text(formData, 'category'),
         issuedOn: text(formData, 'issuedOn'),
+        blankFields: formData.getAll('blankFields').map(String),
       },
     });
   } catch (error) {
@@ -61,6 +62,7 @@ export async function updateCertificateAction(
         design: text(formData, 'design'),
         category: text(formData, 'category'),
         issuedOn: text(formData, 'issuedOn'),
+        blankFields: formData.getAll('blankFields').map(String),
       },
     });
   } catch (error) {
@@ -82,12 +84,18 @@ export async function setRecipientsAction(
   const keep = formData.getAll('keep').map(String);
   const picked = formData.getAll('studentId').map(String);
   const studentIds = Array.from(new Set([...keep, ...picked]));
+  // Only a picture design asks; an empty choice leaves every box empty.
+  const results = Object.fromEntries(
+    picked
+      .filter((studentId) => formData.has(`result-${studentId}`))
+      .map((studentId) => [studentId, text(formData, `result-${studentId}`) ?? null]),
+  );
 
   try {
     await apiFetch(`/certificates/${id}/recipients`, {
       method: 'PUT',
       redirectOnAuthFailure: false,
-      body: { studentIds },
+      body: { studentIds, results },
     });
   } catch (error) {
     return { error: errorMessage(error, 'Could not save the children.') };

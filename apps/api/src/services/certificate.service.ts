@@ -1,9 +1,17 @@
+import {
+  CERTIFICATE_ACTIVITY_MAX,
+  CERTIFICATE_FIELDS,
+  certificateActivity,
+  isPictureCertificate,
+} from '@poetree/shared';
 import type {
   CertificateDetail,
+  CertificateField,
   CertificateRecipient,
   CertificateSummary,
   ChildCertificate,
   CreateCertificateInput,
+  SetCertificateRecipientsInput,
   UpdateCertificateInput,
 } from '@poetree/shared';
 import { prisma } from '../db/prisma.js';
@@ -45,6 +53,7 @@ function toSummary(row: {
   design: CertificateSummary['design'];
   category: CertificateSummary['category'];
   issuedOn: Date;
+  blankFields: unknown;
   issuedAt: Date | null;
   createdAt: Date;
   _count: { awards: number };
@@ -56,6 +65,7 @@ function toSummary(row: {
     design: row.design,
     category: row.category,
     issuedOn: row.issuedOn.toISOString(),
+    blankFields: (row.blankFields as CertificateField[] | null) ?? [],
     issuedAt: row.issuedAt?.toISOString() ?? null,
     status: row.issuedAt ? 'ISSUED' : 'DRAFT',
     recipientCount: row._count.awards,
@@ -108,6 +118,7 @@ export async function getCertificate(id: string): Promise<CertificateDetail> {
       studentId: award.studentId,
       fullName: studentName(award.student),
       classroomLabel: award.classroomLabel ?? labels.get(award.studentId) ?? null,
+      result: award.result,
       number: award.number,
       revokedAt: award.revokedAt?.toISOString() ?? null,
     }))
@@ -143,11 +154,23 @@ async function draft(id: string) {
   return row;
 }
 
+/** A picture design has two ruled lines for the words, and no more. */
+function assertWordsFit(certificate: Pick<CertificateSummary, 'design' | 'title' | 'body'>): void {
+  if (!isPictureCertificate(certificate.design)) return;
+  const { length } = certificateActivity(certificate);
+  if (length > CERTIFICATE_ACTIVITY_MAX) {
+    throw ApiError.badRequest(
+      `This design has room for ${CERTIFICATE_ACTIVITY_MAX} letters in the title and the line after it together; there are ${length}`,
+    );
+  }
+}
+
 export async function createCertificate(
   input: CreateCertificateInput,
   actorUserId: string,
 ): Promise<CertificateDetail> {
   const schoolId = requireSchoolId();
+  assertWordsFit(input);
   const studentIds = await assertStudents(input.studentIds);
   const year = await prisma.academicYear.findFirst({
     where: { isCurrent: true },
@@ -163,6 +186,7 @@ export async function createCertificate(
       design: input.design,
       category: input.category,
       issuedOn: input.issuedOn,
+      blankFields: input.blankFields,
       createdById: actorUserId,
       awards: { create: studentIds.map((studentId) => ({ schoolId, studentId })) },
     },
@@ -174,12 +198,20 @@ export async function updateCertificate(
   id: string,
   input: UpdateCertificateInput,
 ): Promise<CertificateDetail> {
-  await draft(id);
+  const row = await draft(id);
+  assertWordsFit({
+    design: input.design ?? row.design,
+    title: input.title ?? row.title,
+    body: input.body ?? row.body,
+  });
   await prisma.certificate.update({ where: { id }, data: input });
   return getCertificate(id);
 }
 
-export async function setRecipients(id: string, studentIds: string[]): Promise<CertificateDetail> {
+export async function setRecipients(
+  id: string,
+  { studentIds, results }: SetCertificateRecipientsInput,
+): Promise<CertificateDetail> {
   const schoolId = requireSchoolId();
   await draft(id);
   const wanted = await assertStudents(studentIds);
@@ -190,13 +222,23 @@ export async function setRecipients(id: string, studentIds: string[]): Promise<C
     });
     const existing = await tx.certificateAward.findMany({
       where: { certificateId: id },
-      select: { studentId: true },
+      select: { id: true, studentId: true, result: true },
     });
     const have = new Set(existing.map((a) => a.studentId));
+    for (const award of existing) {
+      const result = results[award.studentId];
+      if (result === undefined || result === award.result) continue;
+      await tx.certificateAward.update({ where: { id: award.id }, data: { result } });
+    }
     const add = wanted.filter((studentId) => !have.has(studentId));
     if (add.length > 0) {
       await tx.certificateAward.createMany({
-        data: add.map((studentId) => ({ schoolId, certificateId: id, studentId })),
+        data: add.map((studentId) => ({
+          schoolId,
+          certificateId: id,
+          studentId,
+          result: results[studentId] ?? null,
+        })),
       });
     }
   });
@@ -371,7 +413,7 @@ async function loadForPrint(id: string) {
 async function render(
   certificate: CertificateRow,
   awards: CertificateRow['awards'],
-  sample = false,
+  standIn: 'sample' | 'blank' | null = null,
 ): Promise<Buffer> {
   const school = await schoolBranding();
   const doc = createDocument(certificate.title, { size: A4_LANDSCAPE, margin: 0 });
@@ -379,18 +421,28 @@ async function render(
     ? new Map<string, string>()
     : await currentClassLabels(awards.map((a) => a.studentId));
 
+  const picture = isPictureCertificate(certificate.design);
+  const blank = new Set(
+    standIn === 'blank'
+      ? CERTIFICATE_FIELDS
+      : ((certificate.blankFields as CertificateField[] | null) ?? []),
+  );
+
   const pages: Array<Omit<CertificateArt, 'school'>> =
-    sample || awards.length === 0
+    standIn || awards.length === 0
       ? [
           {
             design: certificate.design,
             title: certificate.title,
             body: certificate.body,
             childName: "Child's name",
-            classroomLabel: null,
+            // A picture design reads "Studying in … Class", so it needs one.
+            classroomLabel: picture ? 'Nursery — A' : null,
             issuedOn: certificate.issuedOn,
             number: null,
             classTeacher: null,
+            result: null,
+            blank,
           },
         ]
       : await Promise.all(
@@ -403,6 +455,8 @@ async function render(
             issuedOn: certificate.issuedOn,
             number: award.number,
             classTeacher: await classTeacherOf(award.studentId),
+            result: award.result,
+            blank,
           })),
         );
 
@@ -437,8 +491,21 @@ export async function previewPdf(id: string): Promise<{ buffer: Buffer; filename
   const certificate = await loadForPrint(id);
   if (!certificate) throw ApiError.notFound('Certificate not found');
   return {
-    buffer: await render(certificate, certificate.awards, true),
+    buffer: await render(certificate, certificate.awards, 'sample'),
     filename: filename(certificate.title, '-preview'),
+  };
+}
+
+/** The picture with every line empty, to photocopy and fill in by hand. */
+export async function blankPdf(id: string): Promise<{ buffer: Buffer; filename: string }> {
+  const certificate = await loadForPrint(id);
+  if (!certificate) throw ApiError.notFound('Certificate not found');
+  if (!isPictureCertificate(certificate.design)) {
+    throw ApiError.badRequest('Only the picture designs can be printed blank');
+  }
+  return {
+    buffer: await render(certificate, [], 'blank'),
+    filename: filename(certificate.design, '-certificate-blank'),
   };
 }
 

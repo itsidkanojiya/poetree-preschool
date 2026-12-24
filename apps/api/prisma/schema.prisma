@@ -301,10 +301,24 @@ enum ReportCardStatus {
 
 /// The built-in certificate designs, drawn in each school's own colour.
 enum CertificateDesign {
+  RAINBOW
+  JUNGLE
+  SPACE
+  OCEAN
+  PARTY
   CLASSIC
   STARS
   PLAYFUL
   ELEGANT
+}
+
+/// How a child did, ticked on a picture certificate.
+enum CertificateResult {
+  FIRST
+  SECOND
+  THIRD
+  PARTICIPATION
+  APPRECIATION
 }
 
 /// What a certificate is for: how a family's app sorts and colours it.
@@ -2828,6 +2842,8 @@ model Certificate {
   design         CertificateDesign   @default(CLASSIC)
   category       CertificateCategory @default(ACHIEVEMENT)
   issuedOn       DateTime
+  /// Lines left empty to be written by hand: CertificateField names. Null is none.
+  blankFields    Json?
   createdById    String?
   issuedAt       DateTime?
 
@@ -2845,14 +2861,16 @@ model Certificate {
 
 /// One child's copy of a certificate.
 model CertificateAward {
-  id             String    @id @default(cuid())
+  id             String             @id @default(cuid())
   schoolId       String
   certificateId  String
   studentId      String
   /// Given when the certificate is issued, from DocumentSequence.
-  number         String?   @db.VarChar(40)
+  number         String?            @db.VarChar(40)
   /// The child's class when it was awarded, as printed — they move up a year.
-  classroomLabel String?   @db.VarChar(80)
+  classroomLabel String?            @db.VarChar(80)
+  /// Ticked on a picture certificate; null leaves every box empty.
+  result         CertificateResult?
   revokedAt      DateTime?
 
   createdAt DateTime @default(now())

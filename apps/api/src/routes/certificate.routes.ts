@@ -100,8 +100,7 @@ certificateRouter.put(
   manage,
   validate({ params: idParamSchema, body: setCertificateRecipientsSchema }),
   asyncHandler(async (req, res) => {
-    const { studentIds } = body<SetCertificateRecipientsInput>(req);
-    res.json(await certificates.setRecipients(idOf(req), studentIds));
+    res.json(await certificates.setRecipients(idOf(req), body<SetCertificateRecipientsInput>(req)));
   }),
 );
 
@@ -128,4 +127,12 @@ certificateRouter.get(
   manage,
   validate({ params: idParamSchema }),
   asyncHandler(async (req, res) => sendPdf(res, await certificates.previewPdf(idOf(req)))),
+);
+
+/** The picture with every line empty, to fill in by hand. */
+certificateRouter.get(
+  '/:id/blank',
+  manage,
+  validate({ params: idParamSchema }),
+  asyncHandler(async (req, res) => sendPdf(res, await certificates.blankPdf(idOf(req)))),
 );

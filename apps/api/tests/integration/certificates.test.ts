@@ -204,4 +204,143 @@ describe.skipIf(!dbUp)('certificates', () => {
       .send({ title: 'Theirs', issuedOn: '2026-10-02', studentIds: [school.studentId] });
     expect(recipients.status).toBe(400);
   });
+
+  /**
+   * The picture designs carry a school's printed wording with lines filled in.
+   * What is ticked for each child, and what is left to a pen, is the office's.
+   */
+  describe('the picture designs', () => {
+    let pictureId: string;
+
+    const write = (fields: object) =>
+      api
+        .post(`${BASE}/certificates`)
+        .set(auth(admin))
+        .send({ title: 'Sports Day', design: 'RAINBOW', issuedOn: '2026-10-05', ...fields });
+    const recipients = (id: string, fields: object) =>
+      api.put(`${BASE}/certificates/${id}/recipients`).set(auth(admin)).send(fields);
+
+    it.each(['RAINBOW', 'JUNGLE', 'SPACE', 'OCEAN', 'PARTY'])(
+      'draws %s on one page, however long the words',
+      async (design) => {
+        const created = await write({
+          design,
+          title: 'Annual Inter-School Sports Day and Fancy Dress Competition 2026',
+          body: 'and for helping every friend in the class with a big smile all through the day',
+          studentIds: [school.studentId],
+        });
+        expect(created.status).toBe(201);
+        expect(created.body.design).toBe(design);
+
+        const copy = await pdf(
+          api.get(`${BASE}/certificates/${created.body.id}/pdf`).set(auth(admin)),
+        );
+        expect(copy.status).toBe(200);
+        expect(copy.body.toString('latin1').match(/\/Type\s*\/Page\b/g)).toHaveLength(1);
+        await api.delete(`${BASE}/certificates/${created.body.id}`).set(auth(admin));
+      },
+    );
+
+    it('ticks what each child is given it for, and keeps it when the list is saved again', async () => {
+      const created = await write({ studentIds: [school.studentId] });
+      pictureId = created.body.id;
+      expect(created.body.recipients[0].result).toBeNull();
+
+      const ticked = await recipients(pictureId, {
+        studentIds: [school.studentId],
+        results: { [school.studentId]: 'FIRST' },
+      });
+      expect(ticked.status).toBe(200);
+      expect(ticked.body.recipients[0].result).toBe('FIRST');
+
+      const again = await recipients(pictureId, { studentIds: [school.studentId] });
+      expect(again.body.recipients[0].result).toBe('FIRST');
+
+      const cleared = await recipients(pictureId, {
+        studentIds: [school.studentId],
+        results: { [school.studentId]: null },
+      });
+      expect(cleared.body.recipients[0].result).toBeNull();
+
+      const wrong = await recipients(pictureId, {
+        studentIds: [school.studentId],
+        results: { [school.studentId]: 'FOURTH' },
+      });
+      expect(wrong.status).toBe(400);
+    });
+
+    it('gives a child added later what they were ticked for', async () => {
+      await recipients(pictureId, { studentIds: [] });
+      const added = await recipients(pictureId, {
+        studentIds: [school.studentId],
+        results: { [school.studentId]: 'APPRECIATION' },
+      });
+      expect(added.body.recipients[0].result).toBe('APPRECIATION');
+    });
+
+    it('remembers which lines are left to be written by hand', async () => {
+      const read = await api.get(`${BASE}/certificates/${pictureId}`).set(auth(admin));
+      expect(read.body.blankFields).toEqual([]);
+
+      const saved = await api
+        .patch(`${BASE}/certificates/${pictureId}`)
+        .set(auth(admin))
+        .send({ blankFields: ['DATE', 'NAME', 'NAME'] });
+      expect(saved.body.blankFields).toEqual(['NAME', 'DATE']);
+
+      const renamed = await api
+        .patch(`${BASE}/certificates/${pictureId}`)
+        .set(auth(admin))
+        .send({ title: 'Sports Day 2026' });
+      expect(renamed.body.blankFields).toEqual(['NAME', 'DATE']);
+
+      const wrong = await api
+        .patch(`${BASE}/certificates/${pictureId}`)
+        .set(auth(admin))
+        .send({ blankFields: ['SCHOOL'] });
+      expect(wrong.status).toBe(400);
+    });
+
+    it('prints a wholly blank copy, of a picture design only', async () => {
+      const copy = await pdf(api.get(`${BASE}/certificates/${pictureId}/blank`).set(auth(admin)));
+      expect(copy.status).toBe(200);
+      expect(isPdf(copy.body)).toBe(true);
+
+      const old = await api.get(`${BASE}/certificates/${certificateId}/blank`).set(auth(admin));
+      expect(old.status).toBe(400);
+      const refused = await api.get(`${BASE}/certificates/${pictureId}/blank`).set(auth(parent));
+      expect(refused.status).toBe(403);
+      const elsewhere = await api
+        .get(`${BASE}/certificates/${pictureId}/blank`)
+        .set(auth(neighbour));
+      expect(elsewhere.status).toBe(404);
+    });
+
+    it('refuses more words than its two lines hold, which the older designs still take', async () => {
+      const body = 'a very long line '.repeat(12);
+      const long = await write({ body });
+      expect(long.status).toBe(400);
+      expect(long.body.error.message).toContain('160');
+
+      const classic = await write({ design: 'CLASSIC', body });
+      expect(classic.status).toBe(201);
+      const changed = await api
+        .patch(`${BASE}/certificates/${classic.body.id}`)
+        .set(auth(admin))
+        .send({ design: 'OCEAN' });
+      expect(changed.status).toBe(400);
+    });
+
+    it('fixes the ticks once issued', async () => {
+      const issued = await api.post(`${BASE}/certificates/${pictureId}/issue`).set(auth(admin));
+      expect(issued.status).toBe(200);
+      expect(issued.body.recipients[0].result).toBe('APPRECIATION');
+
+      const late = await recipients(pictureId, {
+        studentIds: [school.studentId],
+        results: { [school.studentId]: 'FIRST' },
+      });
+      expect(late.status).toBe(409);
+    });
+  });
 });

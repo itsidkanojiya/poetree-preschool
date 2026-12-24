@@ -1,13 +1,21 @@
-import type { CertificateDesign } from '@poetree/shared';
+import {
+  isPictureCertificate,
+  type CertificateDesign,
+  type CertificateField,
+  type CertificateResult,
+  type PictureCertificateDesign,
+} from '@poetree/shared';
 import { FONT, longDate } from '../lib/pdf.js';
 import { drawLogo, fitSize, INK, MUTED, mix, shade, tint, tryImage, WHITE } from '../lib/pdfArt.js';
+import { drawPictureCertificate } from './certificatePicture.pdf.js';
 import type { SchoolBranding } from './printAssets.service.js';
 
 /**
  * A certificate, drawn on landscape A4.
  *
- * Four designs, all in the school's own colour: the office picks one when it
- * writes the certificate. Every design shares one layout for the words — logo,
+ * Five are pictures with a printed wording of their own, drawn in
+ * certificatePicture.pdf.ts. The four here are in the school's own colour: the
+ * office picks one when it writes the certificate. Every design shares one layout for the words — logo,
  * title, the child's name as large as it will fit, the line about why, the
  * date and the two signatures — and differs only in what is drawn around it,
  * so a certificate reads the same whichever the school chose.
@@ -27,16 +35,23 @@ export interface CertificateArt {
   issuedOn: Date;
   number: string | null;
   classTeacher: { name: string; signature: Buffer | null } | null;
+  /** Picture designs only: the box ticked, and the lines left to a pen. */
+  result: CertificateResult | null;
+  blank: ReadonlySet<CertificateField>;
 }
 
 /** One certificate on the current page. */
 export function drawCertificate(doc: PDFKit.PDFDocument, art: CertificateArt): void {
+  if (isPictureCertificate(art.design)) return drawPictureCertificate(doc, art.design, art);
   const brand = art.school.primaryColor;
   DESIGNS[art.design](doc, brand);
   words(doc, art, art.design === 'ELEGANT' ? 58 : 50);
 }
 
-const DESIGNS: Record<CertificateDesign, (doc: PDFKit.PDFDocument, brand: string) => void> = {
+const DESIGNS: Record<
+  Exclude<CertificateDesign, PictureCertificateDesign>,
+  (doc: PDFKit.PDFDocument, brand: string) => void
+> = {
   CLASSIC: classic,
   STARS: stars,
   PLAYFUL: playful,

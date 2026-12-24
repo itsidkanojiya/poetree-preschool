@@ -23,6 +23,8 @@ const DOCUMENTS: Record<string, DocumentPath> = {
   'certificate-award': (id) => `/certificates/awards/${id}/pdf`,
   // The design with a sample name, before anything is issued.
   'certificate-preview': (id) => `/certificates/${id}/preview`,
+  // The picture with every line empty, to fill in by hand.
+  'certificate-blank': (id) => `/certificates/${id}/blank`,
 };
 
 export function GET(request: NextRequest): Promise<Response> {

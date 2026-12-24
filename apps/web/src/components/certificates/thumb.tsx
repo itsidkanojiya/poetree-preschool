@@ -1,11 +1,18 @@
+import Image from 'next/image';
 import type { ReactNode } from 'react';
-import type { CertificateDesign } from '@poetree/shared';
+import {
+  isPictureCertificate,
+  type CertificateDesign,
+  type PictureCertificateDesign,
+} from '@poetree/shared';
 
 /**
  * A certificate design in miniature, in the school's own colour, so the
- * office can tell the four apart without opening a preview. Drawn after the
+ * office can tell them apart without opening a preview. Drawn after the
  * PDF artwork in the API's certificate.pdf.ts; the lettering is suggested by
- * grey bars, which is all a thumbnail needs.
+ * grey bars, which is all a thumbnail needs. The picture designs keep their
+ * own colours, so theirs are small copies of a printed one in
+ * public/certificates.
  */
 
 const GOLD = '#C9A227';
@@ -46,7 +53,10 @@ function Lettering({ brand, top = 26 }: { brand: string; top?: number }) {
   );
 }
 
-const ART: Record<CertificateDesign, (brand: string) => ReactNode> = {
+const ART: Record<
+  Exclude<CertificateDesign, PictureCertificateDesign>,
+  (brand: string) => ReactNode
+> = {
   CLASSIC: (brand) => (
     <>
       <rect width="120" height="85" fill="#FFFCF5" />
@@ -168,6 +178,18 @@ export function CertificateThumb({
   brand: string;
   className?: string;
 }) {
+  if (isPictureCertificate(design)) {
+    return (
+      <Image
+        src={`/certificates/${design.toLowerCase()}.webp`}
+        alt=""
+        width={720}
+        height={509}
+        unoptimized
+        className={`block h-auto w-full rounded-md shadow-sm ring-1 ring-navy-950/10 ${className}`}
+      />
+    );
+  }
   return (
     <svg
       viewBox="0 0 120 85"

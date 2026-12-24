@@ -330,8 +330,27 @@ export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 export const REPORT_CARD_STATUSES = ['DRAFT', 'SUBMITTED', 'PUBLISHED'] as const;
 export type ReportCardStatus = (typeof REPORT_CARD_STATUSES)[number];
 
-/** The built-in certificate designs, each drawn in the school's own colour. */
-export const CERTIFICATE_DESIGNS = ['CLASSIC', 'STARS', 'PLAYFUL', 'ELEGANT'] as const;
+/**
+ * The certificates drawn as a picture. They keep their own colours, and carry
+ * a school's usual printed wording with lines filled in — or left to a pen.
+ */
+export const PICTURE_CERTIFICATE_DESIGNS = [
+  'RAINBOW',
+  'JUNGLE',
+  'SPACE',
+  'OCEAN',
+  'PARTY',
+] as const;
+export type PictureCertificateDesign = (typeof PICTURE_CERTIFICATE_DESIGNS)[number];
+
+/** The built-in certificate designs; the last four are in the school's own colour. */
+export const CERTIFICATE_DESIGNS = [
+  ...PICTURE_CERTIFICATE_DESIGNS,
+  'CLASSIC',
+  'STARS',
+  'PLAYFUL',
+  'ELEGANT',
+] as const;
 export type CertificateDesign = (typeof CERTIFICATE_DESIGNS)[number];
 
 /**
@@ -347,7 +366,52 @@ export const CERTIFICATE_CATEGORY_LABELS: Record<CertificateCategory, string> = 
   BEHAVIOUR: 'Behaviour',
 };
 
+/** How a child did, ticked on a picture certificate. */
+export const CERTIFICATE_RESULTS = [
+  'FIRST',
+  'SECOND',
+  'THIRD',
+  'PARTICIPATION',
+  'APPRECIATION',
+] as const;
+export type CertificateResult = (typeof CERTIFICATE_RESULTS)[number];
+
+export const CERTIFICATE_RESULT_LABELS: Record<CertificateResult, string> = {
+  FIRST: '1st Winner',
+  SECOND: '2nd Winner',
+  THIRD: '3rd Winner',
+  PARTICIPATION: 'Participation',
+  APPRECIATION: 'Appreciation',
+};
+
+/** What the office may leave empty on a picture certificate, to write by hand. */
+export const CERTIFICATE_FIELDS = [
+  'NAME',
+  'CLASS',
+  'ACTIVITY',
+  'RESULT',
+  'DATE',
+  'TEACHER_SIGNATURE',
+  'PRINCIPAL_SIGNATURE',
+] as const;
+export type CertificateField = (typeof CERTIFICATE_FIELDS)[number];
+
+export const CERTIFICATE_FIELD_LABELS: Record<CertificateField, string> = {
+  NAME: 'Child’s name',
+  CLASS: 'Class',
+  ACTIVITY: 'Activity',
+  RESULT: 'Winner tick',
+  DATE: 'Date',
+  TEACHER_SIGNATURE: 'Class teacher’s signature',
+  PRINCIPAL_SIGNATURE: 'Principal’s signature',
+};
+
 export const CERTIFICATE_DESIGN_LABELS: Record<CertificateDesign, string> = {
+  RAINBOW: 'Rainbow',
+  JUNGLE: 'Jungle',
+  SPACE: 'Space',
+  OCEAN: 'Ocean',
+  PARTY: 'Party',
   CLASSIC: 'Classic border',
   STARS: 'Stars',
   PLAYFUL: 'Playful',

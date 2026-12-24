@@ -2,8 +2,14 @@ import { z } from 'zod';
 import {
   CERTIFICATE_CATEGORIES,
   CERTIFICATE_DESIGNS,
+  CERTIFICATE_FIELDS,
+  CERTIFICATE_RESULTS,
+  PICTURE_CERTIFICATE_DESIGNS,
   type CertificateCategory,
   type CertificateDesign,
+  type CertificateField,
+  type CertificateResult,
+  type PictureCertificateDesign,
 } from '../enums.js';
 import { idSchema } from './common.js';
 
@@ -15,6 +21,24 @@ import { idSchema } from './common.js';
  * invisible to families.
  */
 
+/** Printed after "For actively participating in the", on two lines at most. */
+export const CERTIFICATE_ACTIVITY_MAX = 160;
+
+export function isPictureCertificate(
+  design: CertificateDesign,
+): design is PictureCertificateDesign {
+  return (PICTURE_CERTIFICATE_DESIGNS as readonly string[]).includes(design);
+}
+
+/** The title and the line about it, read on as one: "Sports Day 2026 and has…". */
+export function certificateActivity(certificate: { title: string; body: string }): string {
+  return `${certificate.title} ${certificate.body}`.replace(/\s+/g, ' ').trim();
+}
+
+const blankFieldsSchema = z
+  .array(z.enum(CERTIFICATE_FIELDS))
+  .transform((fields) => CERTIFICATE_FIELDS.filter((field) => fields.includes(field)));
+
 export const createCertificateSchema = z.object({
   title: z.string().trim().min(2, 'Give the certificate a title').max(120),
   /** The line under the child's name. */
@@ -22,6 +46,8 @@ export const createCertificateSchema = z.object({
   design: z.enum(CERTIFICATE_DESIGNS).default('CLASSIC'),
   category: z.enum(CERTIFICATE_CATEGORIES).default('ACHIEVEMENT'),
   issuedOn: z.coerce.date(),
+  /** Picture designs only: lines left empty, to be written by hand. */
+  blankFields: blankFieldsSchema.default([]),
   studentIds: z.array(idSchema).max(500).default([]),
 });
 export type CreateCertificateInput = z.infer<typeof createCertificateSchema>;
@@ -32,11 +58,14 @@ export const updateCertificateSchema = z.object({
   design: z.enum(CERTIFICATE_DESIGNS).optional(),
   category: z.enum(CERTIFICATE_CATEGORIES).optional(),
   issuedOn: z.coerce.date().optional(),
+  blankFields: blankFieldsSchema.optional(),
 });
 export type UpdateCertificateInput = z.infer<typeof updateCertificateSchema>;
 
 export const setCertificateRecipientsSchema = z.object({
   studentIds: z.array(idSchema).max(500),
+  /** What each child is ticked for, by student. A child not named keeps theirs. */
+  results: z.record(idSchema, z.enum(CERTIFICATE_RESULTS).nullable()).default({}),
 });
 export type SetCertificateRecipientsInput = z.infer<typeof setCertificateRecipientsSchema>;
 
@@ -51,6 +80,7 @@ export interface CertificateSummary {
   design: CertificateDesign;
   category: CertificateCategory;
   issuedOn: string;
+  blankFields: CertificateField[];
   issuedAt: string | null;
   status: 'DRAFT' | 'ISSUED';
   recipientCount: number;
@@ -62,6 +92,7 @@ export interface CertificateRecipient {
   studentId: string;
   fullName: string;
   classroomLabel: string | null;
+  result: CertificateResult | null;
   number: string | null;
   revokedAt: string | null;
 }

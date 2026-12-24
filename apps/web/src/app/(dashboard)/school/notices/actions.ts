@@ -1,7 +1,10 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
+import type { NoticeSummary } from '@poetree/shared';
 import { apiFetch, errorMessage } from '@/lib/api';
+import { ID } from '@/lib/document-proxy';
 
 export interface NoticeState {
   error?: string;
@@ -52,4 +55,26 @@ export async function createNoticeAction(
         ? 'Published. Everyone in the audience can see it now.'
         : 'Saved as a draft. Nobody can see it yet.',
   };
+}
+
+/** Pin or unpin: the row moves, so the outcome comes back in the address, as a toast. */
+export async function pinNoticeAction(noticeId: string, pinned: boolean): Promise<void> {
+  let outcome: Record<string, string>;
+  if (!ID.test(noticeId)) {
+    outcome = { problem: 'Not an announcement.' };
+  } else {
+    try {
+      const notice = await apiFetch<NoticeSummary>(`/notices/${noticeId}/pin`, {
+        method: 'PUT',
+        redirectOnAuthFailure: false,
+        body: { pinned },
+      });
+      outcome = { done: pinned ? 'pinned' : 'unpinned', who: notice.title };
+    } catch (error) {
+      const fallback = `Could not ${pinned ? 'pin' : 'unpin'} the announcement.`;
+      outcome = { problem: errorMessage(error, fallback).slice(0, 300) };
+    }
+  }
+  revalidatePath('/school/notices');
+  redirect(`/school/notices?${new URLSearchParams(outcome).toString()}`);
 }

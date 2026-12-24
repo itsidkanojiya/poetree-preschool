@@ -6,6 +6,7 @@ import {
   idParamSchema,
   listHomeworkQuerySchema,
   listNoticesQuerySchema,
+  pinNoticeSchema,
   reviewSubmissionSchema,
   submitHomeworkSchema,
   updateHomeworkSchema,
@@ -16,6 +17,7 @@ import type {
   CreateNoticeInput,
   ListHomeworkQuery,
   ListNoticesQuery,
+  PinNoticeInput,
   ReviewSubmissionInput,
   SubmitHomeworkInput,
   UpdateHomeworkInput,
@@ -195,6 +197,22 @@ noticeRouter.post(
   validate({ body: createNoticeSchema }),
   asyncHandler(async (req, res) => {
     res.status(201).json(await notices.createNotice(body<CreateNoticeInput>(req), req.auth!.userId));
+  }),
+);
+
+/**
+ * Keep one at the top of everybody's list, or stop. Nobody is told again. The
+ * office's call: a teacher may write notices, but not rearrange the school's.
+ */
+noticeRouter.put(
+  '/:id/pin',
+  requirePermission('notice:manage'),
+  requireRole('SCHOOL_ADMIN', 'ORG_ADMIN'),
+  validate({ params: idParamSchema, body: pinNoticeSchema }),
+  asyncHandler(async (req, res) => {
+    res.json(
+      await notices.pinNotice(id(req), body<PinNoticeInput>(req).pinned, req.auth!.userId),
+    );
   }),
 );
 

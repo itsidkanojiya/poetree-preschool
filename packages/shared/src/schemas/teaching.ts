@@ -220,6 +220,10 @@ export const createNoticeSchema = z
   });
 export type CreateNoticeInput = z.infer<typeof createNoticeSchema>;
 
+/** Keeping an announcement at the top, or letting it back to its place by date. */
+export const pinNoticeSchema = z.object({ pinned: z.boolean() });
+export type PinNoticeInput = z.infer<typeof pinNoticeSchema>;
+
 export const listNoticesQuerySchema = paginationQuerySchema.extend({
   type: z.enum(NOTICE_TYPES).optional(),
   status: z.enum(PUBLISH_STATUSES).optional(),

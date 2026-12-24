@@ -292,6 +292,38 @@ export async function createNotice(
   return toSummary(row, { readCount: 0 });
 }
 
+/**
+ * Pin or unpin one already sent. Only its place in the list changes, so nobody
+ * is notified again and who has read it stands.
+ */
+export async function pinNotice(
+  noticeId: string,
+  pinned: boolean,
+  actorUserId: string,
+): Promise<NoticeSummary> {
+  const schoolId = requireSchoolId();
+  const notice = await prisma.notice.findFirst({
+    where: { id: noticeId },
+    include: noticeInclude,
+  });
+  if (!notice) throw ApiError.notFound('Announcement not found');
+
+  if (notice.pinned !== pinned) {
+    await prisma.notice.updateMany({ where: { id: noticeId }, data: { pinned } });
+    await writeAuditLog({
+      action: 'NOTICE_UPDATED',
+      entity: 'Notice',
+      entityId: noticeId,
+      schoolId,
+      actorUserId,
+      before: { pinned: notice.pinned },
+      after: { pinned },
+    });
+  }
+
+  return toSummary({ ...notice, pinned }, { readCount: notice._count.reads });
+}
+
 /** Idempotent: opening the same notice twice records one read. */
 export async function markNoticeRead(noticeId: string): Promise<void> {
   const context = getRequestContext();

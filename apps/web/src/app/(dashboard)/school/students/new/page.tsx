@@ -40,6 +40,7 @@ export default async function NewStudentPage({
         dateOfBirth: enquiry.student.dateOfBirth?.slice(0, 10),
         bloodGroup: enquiry.student.bloodGroup ?? undefined,
         family: {
+          relation: enquiry.relation,
           name: enquiry.guardianName,
           phone: enquiry.phone,
           email: enquiry.email ?? undefined,

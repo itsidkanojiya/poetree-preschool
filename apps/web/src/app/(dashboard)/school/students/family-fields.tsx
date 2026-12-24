@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, useTransition } from 'react';
-import { GUARDIAN_RELATIONS } from '@poetree/shared';
+import { GUARDIAN_RELATIONS, type GuardianRelation } from '@poetree/shared';
 import { Field, Input, PasswordInput, Select } from '@/components/ui/form';
 import { PendingButton } from '@/components/ui/kept-form';
 import { IconSearch } from '@/components/icons';
@@ -158,6 +158,7 @@ function AccountOffer({ state, pending }: { state: FamilyState; pending: boolean
  */
 /** What a family already told the school, to save the office typing it again. */
 export interface FamilyPrefill {
+  relation?: GuardianRelation;
   name?: string;
   phone?: string;
   email?: string;
@@ -214,7 +215,7 @@ export function FamilyFields({
       </div>
 
       <Field label="Relation to the child" required>
-        <Select name="relation" defaultValue={defaultRelation}>
+        <Select name="relation" defaultValue={prefill?.relation ?? defaultRelation}>
           {GUARDIAN_RELATIONS.map((relation) => (
             <option key={relation} value={relation}>
               {titleCase(relation)}

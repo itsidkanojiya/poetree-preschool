@@ -6,6 +6,9 @@ import Link from 'next/link';
 import { IconPlus } from '@/components/icons';
 import { DeleteButton } from '@/components/ui/delete-button';
 import { deleteNoticeAction } from '../delete-actions';
+import { OutcomeToast, type Outcome } from '../outcome-toast';
+import { pinNoticeAction } from './actions';
+import { PinButton } from './pin-button';
 
 const TYPE_TONE: Record<string, 'neutral' | 'brand' | 'gold'> = {
   GENERAL: 'neutral',
@@ -15,7 +18,12 @@ const TYPE_TONE: Record<string, 'neutral' | 'brand' | 'gold'> = {
   EMERGENCY: 'gold',
 };
 
-export default async function NoticesPage() {
+export default async function NoticesPage({
+  searchParams,
+}: {
+  searchParams: Promise<Outcome>;
+}) {
+  const outcome = await searchParams;
   const notices = await apiFetch<Paginated<NoticeSummary>>('/notices', {
     query: { pageSize: 30 },
   });
@@ -31,6 +39,16 @@ export default async function NoticesPage() {
             Write an announcement
           </Link>
         }
+      />
+
+      <OutcomeToast
+        outcome={outcome}
+        removed={(title) => `“${title}” is removed.`}
+        restored={(title) => `“${title}” is back.`}
+        messages={{
+          pinned: (title) => `“${title}” is pinned to the top.`,
+          unpinned: (title) => `“${title}” is unpinned.`,
+        }}
       />
 
       <div>
@@ -54,7 +72,10 @@ export default async function NoticesPage() {
                       {notice.type.charAt(0) + notice.type.slice(1).toLowerCase()}
                     </Pill>
                     {notice.status === 'DRAFT' && <Pill tone="neutral">Draft</Pill>}
-                    <span className="ml-auto">
+                    <span className="ml-auto flex items-center gap-2">
+                      <form action={pinNoticeAction.bind(null, notice.id, !notice.pinned)}>
+                        <PinButton pinned={notice.pinned} title={notice.title} />
+                      </form>
                       <DeleteButton
                         action={deleteNoticeAction.bind(null, notice.id)}
                         title={`Delete “${notice.title}”?`}
